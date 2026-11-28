@@ -374,7 +374,16 @@ window.__ModuleLoader__.load({
       var f = document.getElementById('wedao-wb-frame');
       var real = /^https?:/.test(url) ? url : (BASE + url);
       if (f) f.src = 'about:blank';
-      ensureSvc(real, function () { if (f) f.src = real; });
+      ensureSvc(real, function () {
+        var tries = 0;
+        (function tick() {
+          fetch(real, { mode: 'no-cors', cache: 'no-store' }).then(function () {
+            if (f) f.src = real;
+          }).catch(function () {
+            if (++tries < 25) setTimeout(tick, 400); else if (f) f.src = real;
+          });
+        })();
+      });
       var t = document.getElementById('wedao-wb-title');
       if (t) t.textContent = (FEATURES.find(function (x) { return x.url === url; }) || {}).name || '';
     }
