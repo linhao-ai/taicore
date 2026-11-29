@@ -121,5 +121,5 @@ button{cursor:pointer;border-radius:11px;font-size:14px;font-family:inherit;bord
   document.getElementById('btnWx').onclick=function(){ say('微信扫码登录待接入（需微信开放平台 AppID）',false); };
 })();
 </script>
-</body>
+<script>/* tc-local-login */document.addEventListener('DOMContentLoaded',function(){try{var c=document.getElementById('code');var s=document.getElementById('btnSend');if(c){c.value='';var row=c.closest('.code-row');if(row){row.style.display='none';var lb=row.previousElementSibling;if(lb&&lb.tagName==='LABEL')lb.style.display='none';}}if(s)s.style.display='none';var m=document.getElementById('msg');if(m)m.textContent='本机模式：输入手机号即可登录';}catch(e){}});</script></body>
 </html>

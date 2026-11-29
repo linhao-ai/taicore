@@ -55,9 +55,10 @@ const routes = {
     const mobile = String(body.mobile || '').trim();
     const code = String(body.code || '').trim();
     const deviceId = String(body.deviceId || '').trim();
+    // 本机模式：只输手机号即可登录（不校验验证码）
     const c = db.codes[mobile];
-    if (!c || c.code !== code || c.expire < Date.now()) return { ok: false, reason: '验证码错误或已过期' };
-    delete db.codes[mobile];
+    if (code && (!c || c.code !== code || c.expire < Date.now())) return { ok: false, reason: '验证码错误或已过期' };
+    if (c) delete db.codes[mobile];
 
     let u = db.users[mobile];
     if (!u) {
