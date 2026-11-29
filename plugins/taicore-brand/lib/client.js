@@ -405,8 +405,15 @@ window.__ModuleLoader__.load({
       var fr = document.createElement('iframe');
       fr.id = 'wedao-wb-frame';
       fr.src = /^https?:/.test(FEATURES[0].url) ? FEATURES[0].url : (BASE + FEATURES[0].url);
-      fr.style.cssText = 'flex:1;border:0;background:#fff';
+      fr.style.cssText = 'flex:1;border:0;background:#0b1220';
+      bodyEl.style.position = 'relative';
       bodyEl.appendChild(side); bodyEl.appendChild(fr);
+      var ov = document.createElement('div');
+      ov.id = 'wedao-wb-loading';
+      ov.style.cssText = 'position:absolute;right:0;top:0;bottom:0;left:190px;background:#0b1220;display:flex;align-items:center;justify-content:center;color:#8ff0ff;font:600 13px "Microsoft YaHei",sans-serif;z-index:5';
+      ov.textContent = '正在加载…';
+      bodyEl.appendChild(ov);
+      fr.addEventListener('load', function () { ov.style.display = 'none'; });
       box.appendChild(bar); box.appendChild(bodyEl);
       document.body.appendChild(box);
       document.getElementById('wedao-wb-x').onclick = close;
