@@ -993,3 +993,164 @@ window.__ModuleLoader__.load({
     (document.head || document.documentElement).appendChild(st);
   } catch (e) {}
 })();
+/* TAICORE_RENAME_REMOTE：把 Remote 改名为「连接手机」 */
+(function () {
+  try {
+    function fix() {
+      document.querySelectorAll('.dshRemoteModeButton, .dshRemoteSidebarEntry button').forEach(function (b) {
+        b.setAttribute('title', '连接手机');
+        b.setAttribute('aria-label', '连接手机');
+        b.querySelectorAll('span').forEach(function (s) {
+          if ((s.textContent || '').trim() === 'Remote') s.textContent = '连接手机';
+        });
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
+    setInterval(fix, 1500);
+  } catch (e) {}
+})();
+/* TAICORE_NAV：隐藏第三方远程/工具箱/FAB，新增手机访问，账户位显示昵称 */
+(function () {
+  try {
+    if (window.__tcNav) return;
+    window.__tcNav = true;
+
+    var st = document.getElementById('tc-nav-style');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'tc-nav-style';
+      st.textContent = [
+        '.dshRemoteSidebarEntry{display:none !important}',
+      ].join('\n');
+      (document.head || document.documentElement).appendChild(st);
+    }
+
+    function hideNoise() {
+      document.querySelectorAll('button').forEach(function (b) {
+        var t = (b.textContent || '').trim();
+        var a = b.getAttribute('aria-label') || '';
+        // 隐藏"工具箱"入口与右下角 FAB（与 AI 工作台重复）
+        if (b.id === 'wedao-wb-nav' || b.id === 'tc-mobile-nav') return;
+        if (t === '工具箱' || a === '打开工具箱面板' || a === '工具箱面板') {
+          var row = b.closest('button') || b;
+          if (!row.dataset.tcHidden) { row.dataset.tcHidden = '1'; row.style.display = 'none'; }
+        }
+      });
+      // FAB
+      document.querySelectorAll('[class*="fab"],[class*="FAB"]').forEach(function (el) {
+        if (!el.dataset.tcHidden) { el.dataset.tcHidden = '1'; el.style.display = 'none'; }
+      });
+    }
+
+    function openMobile() {
+      var old = document.getElementById('tc-mobile-panel');
+      if (old) { old.remove(); return; }
+      var box = document.createElement('div');
+      box.id = 'tc-mobile-panel';
+      box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;max-width:92vw;height:640px;max-height:88vh;background:#0b1220;border:1px solid #1c2740;border-radius:14px;overflow:hidden;z-index:2147483600;box-shadow:0 24px 80px rgba(0,0,0,.6);display:flex;flex-direction:column';
+      box.innerHTML = '<div style="height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#0f1523;border-bottom:1px solid #1c2740;color:#dff6ff;font:700 13px \'Microsoft YaHei\',sans-serif">手机访问（同一 WiFi）<button id="tc-mobile-x" style="background:#ef4444;color:#fff;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:12px">关闭</button></div>';
+      var f = document.createElement('iframe');
+      f.src = 'http://127.0.0.1:8800/mobile';
+      f.style.cssText = 'flex:1;border:0;background:#fff';
+      box.appendChild(f);
+      document.body.appendChild(box);
+      document.getElementById('tc-mobile-x').onclick = function () { box.remove(); };
+    }
+
+    function addMobileNav() {
+      if (document.getElementById('tc-mobile-nav')) return;
+      var wb = document.getElementById('wedao-wb-nav');
+      if (!wb || !wb.parentElement) return;
+      var clone = wb.cloneNode(true);
+      clone.id = 'tc-mobile-nav';
+      clone.dataset.tcHidden = '';
+      clone.style.display = '';
+      var label = clone.querySelector('span');
+      if (label) label.textContent = '手机访问';
+      var svg = clone.querySelector('svg');
+      if (svg) svg.replaceWith(document.createTextNode('📱'));
+      clone.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openMobile(); }, true);
+      wb.parentElement.insertBefore(clone, wb.nextSibling);
+    }
+
+    function setAccountLabel() {
+      var btn = document.querySelector('.bt-connect.bt-connect-foot');
+      if (!btn || btn.dataset.tcName) return;
+      btn.dataset.tcName = '1';
+      fetch('http://127.0.0.1:8800/api/auth/me', { headers: {} })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          var sp = btn.querySelector('span');
+          var name = j && j.ok && j.user && (j.user.nickname || j.user.phone) ? (j.user.nickname || j.user.phone) : '未登录';
+          if (sp) sp.textContent = name;
+        })
+        .catch(function () {});
+      btn.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        window.open('http://127.0.0.1:8800/', '_blank');
+      }, true);
+    }
+
+    function tick() { hideNoise(); addMobileNav(); setAccountLabel(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
+    [1000, 2500, 4000, 6000, 9000].forEach(function (ms) { setTimeout(tick, ms); });
+    setInterval(tick, 3000);
+  } catch (e) {}
+})();
+
+/* TAICORE_ACCOUNT_LABEL：左下按钮显示用户昵称（点击打开登录） */
+(function () {
+  try {
+    if (window.__tcAccountLabel) return;
+    window.__tcAccountLabel = true;
+
+    function setText(btn, text) {
+      for (var i = 0; i < btn.childNodes.length; i++) {
+        var n = btn.childNodes[i];
+        if (n.nodeType === 3) { n.nodeValue = text; return; }
+      }
+      btn.appendChild(document.createTextNode(text));
+    }
+
+    function tick() {
+      var btn = document.querySelector('.bt-connect.bt-connect-foot');
+      if (!btn) return;
+      if (!btn.dataset.tcLabel) {
+        btn.dataset.tcLabel = '1';
+        setText(btn, '未登录');
+        var token = '';
+        try { token = localStorage.getItem('wedao_token') || ''; } catch (e) {}
+        fetch('http://127.0.0.1:8800/api/auth/me', { headers: token ? { Authorization: 'Bearer ' + token } : {} })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            var u = j && j.ok && (j.user || j.data);
+            var name = u && (u.nickname || u.phone) ? (u.nickname || u.phone) : '点击登录';
+            setText(btn, name);
+          })
+          .catch(function () { setText(btn, '点击登录'); });
+        btn.addEventListener('click', function (e) {
+          e.preventDefault();
+          e.stopPropagation();
+          window.open('http://127.0.0.1:8800/', '_blank');
+        }, true);
+      }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
+    setInterval(tick, 2000);
+  } catch (e) {}
+})();
+
+/* TAICORE_HIDE_TOOLBOX：隐藏重复的「工具箱」入口 */
+(function () {
+  try {
+    function hide() {
+      document.querySelectorAll('button').forEach(function (b) {
+        if (b.id === 'wedao-wb-nav' || b.id === 'tc-mobile-nav') return;
+        var t = (b.textContent || '').trim();
+        if (t === '工具箱') b.style.display = 'none';
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide); else hide();
+    setInterval(hide, 1500);
+  } catch (e) {}
+})();

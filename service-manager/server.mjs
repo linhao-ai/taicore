@@ -10,7 +10,7 @@ import os from 'node:os';
 
 const PORT = Number(process.env.SM_PORT || 8799);
 const IDLE_MS = Number(process.env.SM_IDLE_MIN || 10) * 60 * 1000;
-const PERSIST_SERVICES = new Set(['account']); // 常驻：账号服务不自动回收（手机端依赖）
+const PERSIST_SERVICES = new Set(['img','video','team','huoke','account']); // 常驻：账号服务不自动回收（手机端依赖）
 const ROOT = process.env.SM_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const NODE = process.execPath;
