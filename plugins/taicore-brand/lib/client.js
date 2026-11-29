@@ -1151,11 +1151,11 @@ window.__ModuleLoader__.load({
 (function () {
   try {
     function hide() {
-      document.querySelectorAll('button').forEach(function (b) {
-        if (b.id === 'wedao-wb-nav' || b.id === 'tc-mobile-nav') return;
-        var t = (b.textContent || '').trim();
-        if (t === '工具箱') b.style.display = 'none';
-      });
+      if (document.getElementById('tc-hide-toolbox')) return;
+      var st = document.createElement('style');
+      st.id = 'tc-hide-toolbox';
+      st.textContent = '.dsh-mcp-footer-action.wedao-dev-hidden{display:none !important}';
+      (document.head || document.documentElement).appendChild(st);
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide); else hide();
     setInterval(hide, 1500);
