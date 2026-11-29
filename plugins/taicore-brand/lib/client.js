@@ -351,7 +351,7 @@ window.__ModuleLoader__.load({
       { name: '获客助手', url: 'http://127.0.0.1:8792/', desc: '评论意向 · 回复草稿 · 线索' },
       { name: '获客设置', url: 'http://127.0.0.1:8792/profile', desc: '行业 · 门店 · 产品档案' },
       { name: '客服助手', url: 'http://127.0.0.1:8792/profile', desc: '话术库 · 售后处理（配置中）' },
-      { name: '用量中心', url: '', desc: '即将上线' }
+      { name: '用量中心', url: 'http://127.0.0.1:8791/', desc: 'Token 用量 · 费用估算 · 官方充值' }
     ];
     var BASE = 'http://127.0.0.1:8793';
 
