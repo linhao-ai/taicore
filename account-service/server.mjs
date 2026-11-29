@@ -20,6 +20,18 @@ const db = (() => {
 })();
 const save = () => fs.writeFileSync(DB_FILE, JSON.stringify(db, null, 2), 'utf8');
 
+function lanIp() {
+  try {
+    const nets = os.networkInterfaces();
+    for (const name of Object.keys(nets)) {
+      for (const ni of nets[name] || []) {
+        if (ni.family === 'IPv4' && !ni.internal) return ni.address;
+      }
+    }
+  } catch (e) {}
+  return '127.0.0.1';
+}
+
 const send = (res, code, obj) => {
   res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' });
   res.end(JSON.stringify(obj));
@@ -55,10 +67,9 @@ const routes = {
     const mobile = String(body.mobile || '').trim();
     const code = String(body.code || '').trim();
     const deviceId = String(body.deviceId || '').trim();
-    // 本机模式：只输手机号即可登录（不校验验证码）
     const c = db.codes[mobile];
-    if (code && (!c || c.code !== code || c.expire < Date.now())) return { ok: false, reason: '验证码错误或已过期' };
-    if (c) delete db.codes[mobile];
+    if (!c || c.code !== code || c.expire < Date.now()) return { ok: false, reason: '验证码错误或已过期' };
+    delete db.codes[mobile];
 
     let u = db.users[mobile];
     if (!u) {
@@ -124,6 +135,39 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && __p === '/welcome') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
     return res.end(fs.readFileSync(path.join(DIR, 'public', 'welcome.html')));
+  }
+  // MOBILE_QR_ROUTE：扫码打开手机版 + 手机说明页
+  const __p0 = new URL(req.url, 'http://127.0.0.1').pathname;
+  if (__p0 === '/mobile') {
+    const host = lanIp();
+    const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>为道 WeDAO · 手机访问</title><style>
+body{margin:0;min-height:100vh;background:#05070d;color:#e9f1ff;font-family:"Microsoft YaHei",system-ui;display:flex;align-items:center;justify-content:center}
+.card{width:min(92vw,420px);padding:28px 24px;border-radius:20px;background:linear-gradient(165deg,rgba(18,28,46,.92),rgba(10,16,28,.96));border:1px solid rgba(120,200,255,.16);text-align:center}
+img{width:220px;height:220px;background:#fff;border-radius:12px;padding:8px}
+h1{font-size:18px;margin:0 0 6px}.s{color:#7c8ba6;font-size:12.5px;margin-bottom:16px}
+.url{font-family:Consolas,monospace;font-size:13px;color:#7ee7ff;word-break:break-all;margin-top:10px}
+.tip{color:#5f6f8a;font-size:11.5px;line-height:1.7;margin-top:14px}
+</style></head><body><div class="card">
+<h1>为道 WeDAO · 手机访问</h1><div class="s">用手机相机扫码，或直接输入下面的地址</div>
+<img src="/qr.png" alt="QR" onerror="this.style.display='none'">
+<div class="url">http://${host}:3081</div>
+<div class="tip">手机与电脑需在同一 WiFi。<br>扫码后会自动跳转品牌页，可查看账号额度与功能。</div>
+</div></body></html>`;
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(html);
+  }
+  if (__p0 === '/qr.png') {
+    const host = lanIp();
+    try {
+      const { toBuffer } = await import('qrcode');
+      const buf = await toBuffer('http://' + host + ':3081', { type: 'png', width: 440, margin: 1 });
+      res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
+      return res.end(buf);
+    } catch (e) {
+      res.writeHead(500, { 'Content-Type': 'text/plain' });
+      return res.end('qrcode missing: ' + e.message);
+    }
   }
   const u = new URL(req.url, 'http://127.0.0.1');
   const key = req.method + ' ' + u.pathname;

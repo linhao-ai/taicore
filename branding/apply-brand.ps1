@@ -285,3 +285,31 @@ foreach ($pd in @($pngDir, $pngDir2)) {
   if (Test-Path $b256) { Copy-Item $b256 (Join-Path $pd 'tray-icon.png') -Force }
   Write-Host '[ok] png icon set -> ' $pd
 }
+
+
+# WEDAO_STARTUP_BRAND：启动瞬间的品牌（窗口标题/加载页/产品名）
+$pkgPath = Join-Path $Upstream 'dsh-desktop/package.json'
+if (Test-Path $pkgPath) {
+  $pkgTxt = [System.IO.File]::ReadAllText($pkgPath)
+  $pkgTxt = $pkgTxt -replace '"productName"s*:s*"[^"]*"', '"productName": "为道 WeDAO"'
+  [System.IO.File]::WriteAllText($pkgPath, $pkgTxt, (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host '[ok] package.json productName -> 为道 WeDAO'
+}
+$loadHtml = Join-Path $Upstream 'dsh-desktop/assets/loading.html'
+if (Test-Path $loadHtml) {
+  $lh = [System.IO.File]::ReadAllText($loadHtml)
+  $lh = $lh -replace '<title>[^<]*</title>', '<title>为道 WeDAO</title>'
+  [System.IO.File]::WriteAllText($loadHtml, $lh, (New-Object System.Text.UTF8Encoding($false)))
+  Write-Host '[ok] loading.html title -> 为道 WeDAO'
+}
+$feDir = Join-Path $Upstream 'dsh-desktop/node_modules/@deepseek-ai/dsh-web-frontend/dist'
+if (Test-Path $feDir) {
+  Get-ChildItem $feDir -Recurse -File -Include *.js,*.html -ErrorAction SilentlyContinue | ForEach-Object {
+    $t = [System.IO.File]::ReadAllText($_.FullName)
+    if ($t -match 'HARNESS') {
+      $t2 = $t -replace 'HARNESS', '为道 WeDAO'
+      [System.IO.File]::WriteAllText($_.FullName, $t2, (New-Object System.Text.UTF8Encoding($false)))
+      Write-Host ('[ok] HARNESS -> 为道 WeDAO: ' + $_.Name)
+    }
+  }
+}

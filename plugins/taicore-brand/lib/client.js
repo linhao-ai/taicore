@@ -439,6 +439,7 @@ window.__ModuleLoader__.load({
       }
       return null;
     }
+    window.__wedaoOpenPanel = function () { try { openPanel(); } catch (e) {} };
     function addNav() {
       if (document.getElementById('wedao-wb-nav')) return;
       var anchor = findText('工具箱');
@@ -1159,5 +1160,37 @@ window.__ModuleLoader__.load({
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', hide); else hide();
     setInterval(hide, 1500);
+  } catch (e) {}
+})();
+/* TAICORE_FALLBACK_WB_NAV：若找不到"工具箱"锚点，自己创建「AI 工作台」入口 */
+(function () {
+  try {
+    if (window.__tcFallbackWb) return;
+    window.__tcFallbackWb = true;
+
+    function create() {
+      if (document.getElementById('wedao-wb-nav')) return;
+      if (!window.__wedaoOpenPanel) return;
+      var footer = document.querySelector('.hHd-Xa_footerActions') || document.querySelector('.hHd-Xa_footArea');
+      if (!footer) return;
+      var b = document.createElement('button');
+      b.id = 'wedao-wb-nav';
+      b.type = 'button';
+      b.className = 'dsh-mcp-footer-action';
+      b.title = 'AI 工作台';
+      b.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;margin:2px 0;border:0;background:transparent;color:#dff6ff;font:600 13px "Microsoft YaHei",sans-serif;cursor:pointer;border-radius:8px';
+      b.innerHTML = '<span style="font-size:15px">▦</span><span>AI 工作台</span>';
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        try { window.__wedaoOpenPanel(); } catch (err) {}
+      }, true);
+      footer.insertBefore(b, footer.firstChild);
+    }
+
+    function tick() { create(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
+    [1200, 2500, 4000, 6000, 9000].forEach(function (ms) { setTimeout(tick, ms); });
+    setInterval(tick, 2500);
   } catch (e) {}
 })();
