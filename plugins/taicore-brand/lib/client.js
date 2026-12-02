@@ -1387,7 +1387,7 @@ window.__ModuleLoader__.load({
         if (!fillComposer(ta.value)) { if (window.tcToast) window.tcToast('没找到输入框，请先打开一个会话'); return; }
         var text = ta.value;
         setTimeout(function () { sendNow(); }, 200);
-        miniChat(text);
+        miniChat2(text);
       };
       var back = document.createElement('button');
       back.textContent = '返回';
@@ -1433,15 +1433,18 @@ window.__ModuleLoader__.load({
       var ticks = 0;
       var timer = setInterval(function () {
         ticks++;
-        var bubbles = [...document.querySelectorAll('.bt-bubble, [data-chat-flow-key]')];
-        var texts = bubbles.map(function (b) { return (b.textContent || '').trim(); }).filter(Boolean);
-        var cand = '';
-        for (var i = texts.length - 1; i >= 0; i--) {
-          var t = texts[i];
-          if (t.indexOf(userText.slice(0, 12)) === 0) continue;
-          if (t === userText.slice(0, t.length)) continue;
-          cand = t;
-          break;
+        var md = [...document.querySelectorAll('[class*="_markdown_"], [class*="markdown"]')].filter(function (e) {
+          if (e.closest('[class*="think"]') || e.closest('[class*="Think"]')) return false;
+          var t = (e.textContent || '').trim();
+          return t.length > 10 && !/^\d{1,2}:\d{2}$/.test(t);
+        });
+        var cand = md.length ? (md[md.length - 1].innerText || md[md.length - 1].textContent || '').trim() : '';
+        if (!cand) {
+          var flow = [...document.querySelectorAll('[data-chat-flow-key]')].filter(function (k) {
+            var key = k.getAttribute('data-chat-flow-key') || '';
+            return /assistant/.test(key) && !/reasoning/.test(key);
+          });
+          if (flow.length) cand = (flow[flow.length - 1].innerText || '').trim().replace(/^\d{1,2}:\d{2}\s*/, '');
         }
         if (cand && cand !== last) {
           last = cand;
@@ -1452,6 +1455,118 @@ window.__ModuleLoader__.load({
       }, 600);
 
       wrap.addEventListener('DOMNodeRemoved', function () { clearInterval(timer); });
+    }
+
+
+    function miniChat2(firstText) {
+      var host = document.getElementById('tc-tasks-body');
+      if (!host) return;
+      host.innerHTML = '';
+      host.style.display = 'flex';
+      host.style.flexDirection = 'column';
+      host.style.padding = '0';
+
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'flex:1;display:flex;flex-direction:column;min-height:0';
+
+      var head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid #1c2740';
+      var title = document.createElement('div');
+      title.textContent = '对话中';
+      title.style.cssText = 'color:#dff6ff;font:700 16px "Microsoft YaHei"';
+      var back = document.createElement('button');
+      back.textContent = '返回模板';
+      back.style.cssText = 'background:#1c2740;color:#cfe0ff;border:1px solid #2a3f60;border-radius:8px;padding:6px 12px;cursor:pointer;font:12px "Microsoft YaHei"';
+      back.onclick = function () { host.style.display = ''; host.style.padding = '18px'; renderCards(); };
+      head.appendChild(title); head.appendChild(back);
+
+      var list = document.createElement('div');
+      list.style.cssText = 'flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:12px';
+
+      var bar = document.createElement('div');
+      bar.style.cssText = 'border-top:1px solid #1c2740;padding:12px;display:flex;gap:10px;align-items:flex-end;background:#0b1220';
+      var input = document.createElement('textarea');
+      input.rows = 2;
+      input.placeholder = '继续问，或补充你的情况…（Enter 发送，Shift+Enter 换行）';
+      input.style.cssText = 'flex:1;resize:none;background:#0f1523;color:#dff6ff;border:1px solid #1f3350;border-radius:10px;padding:10px 12px;font:14px/1.6 "Microsoft YaHei"';
+      var sendBtn = document.createElement('button');
+      sendBtn.textContent = '发送';
+      sendBtn.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 18px;cursor:pointer;font:600 14px "Microsoft YaHei"';
+      bar.appendChild(input); bar.appendChild(sendBtn);
+
+      wrap.appendChild(head); wrap.appendChild(list); wrap.appendChild(bar);
+      host.appendChild(wrap);
+
+      var userBubbles = [];
+
+      function bubble(text, mine) {
+        var d = document.createElement('div');
+        d.style.cssText = mine
+          ? 'align-self:flex-end;max-width:80%;background:#16324f;color:#dff6ff;border-radius:12px;padding:12px 14px;font:14px/1.7 "Microsoft YaHei";white-space:pre-wrap'
+          : 'align-self:flex-start;max-width:88%;background:#0f1523;border:1px solid #1f3350;color:#dff6ff;border-radius:12px;padding:14px;font:14px/1.8 "Microsoft YaHei";white-space:pre-wrap';
+        d.textContent = text;
+        list.appendChild(d);
+        list.scrollTop = list.scrollHeight;
+        return d;
+      }
+
+      function latestAnswer() {
+        var items = [...document.querySelectorAll('[class*="flowItem"]')].filter(function (k) {
+          var key = (k.getAttribute('data-chat-flow-key') || '') + ' ' + String(k.className);
+          return /assistant|Step/i.test(key) && !/reasoning|think/i.test(key);
+        });
+        for (var i = items.length - 1; i >= 0; i--) {
+          var box = items[i];
+          var parts = [...box.querySelectorAll('[class*="_markdown_"], [class*="markdown"]')].filter(function (e) {
+            if (e.closest('[class*="think"]') || e.closest('[class*="Think"]')) return false;
+            var t = (e.textContent || '').trim();
+            return t.length > 0 && !/^\d{1,2}:\d{2}$/.test(t);
+          });
+          if (parts.length) {
+            var text = parts.map(function (e) { return (e.innerText || e.textContent || '').trim(); }).filter(Boolean).join('\n\n');
+            if (text.length > 5) return text;
+          }
+          var whole = (box.innerText || '').trim().replace(/^\d{1,2}:\d{2}\s*/, '');
+          if (whole.length > 5) return whole;
+        }
+        var md = [...document.querySelectorAll('[class*="_markdown_"]')].filter(function (e) {
+          if (e.closest('[class*="think"]')) return false;
+          return ((e.textContent || '').trim().length > 0);
+        });
+        return md.slice(-8).map(function (e) { return (e.innerText || '').trim(); }).join('\n\n');
+      }
+
+      var timer = null;
+      function watch(placeholder) {
+        var last = '';
+        var ticks = 0;
+        if (timer) clearInterval(timer);
+        timer = setInterval(function () {
+          ticks++;
+          var cand = latestAnswer();
+          if (cand && cand !== last) { last = cand; placeholder.textContent = cand; list.scrollTop = list.scrollHeight; }
+          if (ticks > 600) clearInterval(timer);
+        }, 600);
+      }
+
+      function send(text) {
+        var t = (text || '').trim();
+        if (!t) return;
+        userBubbles.push(t);
+        bubble(t, true);
+        var ans = bubble('正在思考…', false);
+        if (!fillComposer(t)) { ans.textContent = '没找到主输入框，请先打开一个会话'; return; }
+        setTimeout(function () { sendNow(); }, 200);
+        watch(ans);
+      }
+
+      sendBtn.onclick = function () { var v = input.value; input.value = ''; send(v); };
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendBtn.click(); }
+      });
+
+      send(firstText);
+      input.focus();
     }
 
     function cardButton(name, icon, prompt) {
@@ -1681,5 +1796,43 @@ window.__ModuleLoader__.load({
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', repair); else repair();
     [1200, 2500, 4000, 6000, 9000, 12000].forEach(function (ms) { setTimeout(repair, ms); });
     setInterval(repair, 4000);
+  } catch (e) {}
+})();
+
+/* TAICORE_RIGHT_COL_AUTO：右侧栏有内容时自动展开（预览可用），空时收起 */
+(function () {
+  try {
+    if (window.__tcRightAuto) return;
+    window.__tcRightAuto = true;
+
+    var old = document.getElementById('tc-hide-right-col');
+    if (old) old.remove();
+
+    var st = document.createElement('style');
+    st.id = 'tc-right-auto-style';
+    st.textContent = [
+      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) clamp(280px,32vw,520px) !important}',
+      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:block !important}'
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+
+    function scan() {
+      var frame = document.querySelector('.pI_x6G_frame');
+      if (!frame) return;
+      var col = frame.children[2];
+      var has = false;
+      if (col) {
+        var t = (col.innerText || '').trim();
+        has = col.childElementCount > 0 && t.length > 0;
+        if (!has) {
+          has = !!col.querySelector('img,canvas,video,iframe,pre,table');
+        }
+      }
+      if (has) document.body.classList.add('wedao-right-open');
+      else document.body.classList.remove('wedao-right-open');
+    }
+    scan();
+    setInterval(scan, 700);
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true, characterData: true });
   } catch (e) {}
 })();
