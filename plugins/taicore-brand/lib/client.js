@@ -351,7 +351,7 @@ window.__ModuleLoader__.load({
       { name: '获客助手', url: 'http://127.0.0.1:8792/', desc: '评论意向 · 回复草稿 · 线索' },
       { name: '获客设置', url: 'http://127.0.0.1:8792/profile', desc: '行业 · 门店 · 产品档案' },
       { name: '客服助手', url: 'http://127.0.0.1:8792/profile', desc: '话术库 · 售后处理（配置中）' },
-      { name: '用量中心', url: '', desc: '即将上线' }
+      { name: '用量中心', url: 'http://127.0.0.1:8791/', desc: 'Token 用量 · 费用估算 · 官方充值' }
     ];
     var BASE = 'http://127.0.0.1:8793';
 
@@ -1068,6 +1068,7 @@ window.__ModuleLoader__.load({
       document.getElementById('tc-mobile-x').onclick = function () { box.remove(); };
     }
 
+    try { window.__tcOpenMobile = openMobile; } catch (e) {}
     function addMobileNav() {
       if (document.getElementById('tc-mobile-nav')) return;
       var wb = document.getElementById('wedao-wb-nav');
@@ -1142,7 +1143,7 @@ window.__ModuleLoader__.load({
         btn.addEventListener('click', function (e) {
           e.preventDefault();
           e.stopPropagation();
-          window.open('http://127.0.0.1:8800/', '_blank');
+          fetch('http://127.0.0.1:8799/open-url?url=' + encodeURIComponent('http://127.0.0.1:8800/'));
         }, true);
       }
     }
@@ -1476,5 +1477,106 @@ window.__ModuleLoader__.load({
       requestAnimationFrame(function () { d.style.opacity = '1'; });
       setTimeout(function () { d.style.opacity = '0'; setTimeout(function () { d.remove(); }, 300); }, 2200);
     };
+  } catch (e) {}
+})();
+/* TAICORE_NAV_FIX3：保证 AI 工作台入口可见，并隐藏重复入口 */
+(function () {
+  try {
+    var st = document.getElementById('tc-navfix-style');
+    if (!st) {
+      st = document.createElement('style');
+      st.id = 'tc-navfix-style';
+      st.textContent = [
+        '.dshRemoteSidebarEntry{display:none !important}',
+        '.dsh-mcp-footer-action.wedao-dev-hidden{display:none !important}'
+      ].join('\n');
+      (document.head || document.documentElement).appendChild(st);
+    }
+    function fix() {
+      var nav = document.getElementById('wedao-wb-nav');
+      if (nav) {
+        nav.style.display = '';
+        var txt = (nav.textContent || '').trim();
+        if (txt.indexOf('AI 工作台') < 0) {
+          var span = nav.querySelector('span');
+          if (span) span.textContent = 'AI 工作台';
+          else nav.appendChild(document.createTextNode('AI 工作台'));
+        }
+      }
+      document.querySelectorAll('button').forEach(function (b) {
+        if (b.id === 'wedao-wb-nav' || b.id === 'tc-mobile-nav') return;
+        if ((b.textContent || '').trim() === '工具箱') b.style.display = 'none';
+      });
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
+    setInterval(fix, 1500);
+  } catch (e) {}
+})();
+/* TAICORE_SELFCHECK：启动自检 + 自动补齐关键入口 */
+(function () {
+  try {
+    if (window.__tcSelfCheck) return;
+    window.__tcSelfCheck = true;
+
+    var LOG_URL = 'http://127.0.0.1:8799/log';
+    var last = {};
+
+    function logOnce(key, msg) {
+      if (last[key] === msg) return;
+      last[key] = msg;
+      try {
+        fetch(LOG_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tag: 'selfcheck', msg: msg })
+        }).catch(function () {});
+      } catch (e) {}
+    }
+
+    function makeBtn(id, label, onClick) {
+      var b = document.createElement('button');
+      b.id = id;
+      b.type = 'button';
+      b.className = 'dsh-mcp-footer-action';
+      b.style.cssText = 'display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;margin:2px 0;border:0;background:transparent;color:#dff6ff;font:600 13px "Microsoft YaHei",sans-serif;cursor:pointer;border-radius:8px';
+      b.innerHTML = '<span style="font-size:15px">' + (id === 'wedao-wb-nav' ? '▦' : '📱') + '</span><span>' + label + '</span>';
+      b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); try { onClick(); } catch (err) {} }, true);
+      return b;
+    }
+
+    function footer() {
+      return document.querySelector('.hHd-Xa_footerActions') || document.querySelector('.hHd-Xa_footArea');
+    }
+
+    function repair() {
+      var f = footer();
+      if (!f) return;
+
+      if (!document.getElementById('wedao-wb-nav') && window.__wedaoOpenPanel) {
+        f.insertBefore(makeBtn('wedao-wb-nav', 'AI 工作台', function () { window.__wedaoOpenPanel(); }), f.firstChild);
+        logOnce('wb', '已补齐：AI 工作台');
+      }
+
+      if (!document.getElementById('tc-mobile-nav') && window.__tcOpenMobile) {
+        var wb = document.getElementById('wedao-wb-nav');
+        var btn = makeBtn('tc-mobile-nav', '手机访问', function () { window.__tcOpenMobile(); });
+        if (wb && wb.parentElement) wb.parentElement.insertBefore(btn, wb.nextSibling);
+        else f.insertBefore(btn, f.firstChild);
+        logOnce('mobile', '已补齐：手机访问');
+      }
+
+      // 重复入口
+      document.querySelectorAll('button').forEach(function (b) {
+        if (b.id === 'wedao-wb-nav' || b.id === 'tc-mobile-nav') return;
+        if ((b.textContent || '').trim() === '工具箱') b.style.display = 'none';
+      });
+
+      // 状态上报（仅变化时）
+      logOnce('state', 'ok wb=' + !!document.getElementById('wedao-wb-nav') + ' mobile=' + !!document.getElementById('tc-mobile-nav'));
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', repair); else repair();
+    [1200, 2500, 4000, 6000, 9000, 12000].forEach(function (ms) { setTimeout(repair, ms); });
+    setInterval(repair, 4000);
   } catch (e) {}
 })();
