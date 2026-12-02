@@ -351,7 +351,7 @@ window.__ModuleLoader__.load({
       { name: '获客助手', url: 'http://127.0.0.1:8792/', desc: '评论意向 · 回复草稿 · 线索' },
       { name: '获客设置', url: 'http://127.0.0.1:8792/profile', desc: '行业 · 门店 · 产品档案' },
       { name: '客服助手', url: 'http://127.0.0.1:8792/profile', desc: '话术库 · 售后处理（配置中）' },
-      { name: '用量中心', url: 'http://127.0.0.1:8791/', desc: 'Token 用量 · 费用估算 · 官方充值' }
+      { name: '用量中心', url: '', desc: '即将上线' }
     ];
     var BASE = 'http://127.0.0.1:8793';
 
@@ -371,7 +371,10 @@ window.__ModuleLoader__.load({
     }
 
     function openPage(url) {
+      var tb = document.getElementById('tc-tasks-body');
+      if (tb) tb.remove();
       var f = document.getElementById('wedao-wb-frame');
+      if (f) f.style.display = '';
       var real = /^https?:/.test(url) ? url : (BASE + url);
       if (f) f.src = 'about:blank';
       ensureSvc(real, function () { if (f) f.src = real; });
@@ -1192,5 +1195,233 @@ window.__ModuleLoader__.load({
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
     [1200, 2500, 4000, 6000, 9000].forEach(function (ms) { setTimeout(tick, ms); });
     setInterval(tick, 2500);
+  } catch (e) {}
+})();
+
+/* TAICORE_TASKS：通用任务卡片 + 行业包（单一包，可切换） */
+(function () {
+  try {
+    if (window.__tcTasks) return;
+    window.__tcTasks = true;
+
+    var CARDS = [
+      { id: 'copy', name: '写文案', icon: '✍️', prompt: '帮我写 3 版中文文案。\n平台：{平台}\n产品/服务：{产品}\n卖点：{卖点}\n要求：口语化、不夸张、可以直接发。' },
+      { id: 'img', name: '做图', icon: '🖼️', prompt: '我要做一张图。\n用途：{主图/海报/详情页}\n产品/服务：{产品}\n风格：{简洁/高级/促销}\n文字放这些：{标题和卖点}\n请给我画面描述和排版建议。' },
+      { id: 'reply', name: '回消息', icon: '💬', prompt: '帮我回这条客户消息：\n"{对方原话}"\n我的身份：{身份}\n希望结果：{成交/安抚/解释}\n给我 3 条回复，语气自然。' },
+      { id: 'plan', name: '做方案', icon: '📅', prompt: '帮我做一个可执行方案。\n场合：{开业/节日/活动/月度}\n目标：{拉新/复购/清库存}\n预算：{金额或"低成本"}\n给我：目标、动作、时间表、话术、物料清单。' },
+      { id: 'table', name: '做表格', icon: '📊', prompt: '帮我做一张表：{报价单/排班表/库存表/收支表}\n需要的列：{列名}\n数据特点：{行数/周期}\n先给表头设计和示例行，再给填好的表格。' },
+      { id: 'text', name: '处理文字', icon: '📝', prompt: '帮我处理这段文字：\n"""\n{把原文粘贴在这里}\n"""\n要做的处理：{总结/改写/翻译/润色}\n目标读者：{谁}\n给我处理后的版本。' },
+    ];
+
+    var MORE = [
+      { name: '视频脚本', prompt: '帮我写一个 30 秒短视频脚本：产品={产品}，卖点={卖点}，给我分镜+口播+字幕。' },
+      { name: '口播稿', prompt: '写一段 60 秒口播稿：主题={主题}，人设={人设}，开头要抓人，结尾要有行动号召。' },
+      { name: '标题优化', prompt: '给这个标题出 10 个更吸引人的版本：{原标题}，要符合平台调性。' },
+      { name: '差评回复', prompt: '客户给了差评："{差评内容}"，帮我写一条诚恳的回复，含补救方案。' },
+      { name: '客户跟进', prompt: '帮我写一条跟进消息：客户情况={情况}，上次沟通={内容}，目标={目标}。' },
+      { name: '周报', prompt: '帮我写本周周报：主要工作={做的事}，数据={结果}，下周计划={计划}。' },
+      { name: '简历优化', prompt: '帮我优化这段简历经历：{原文}，要突出结果和数据。' },
+      { name: 'PPT 大纲', prompt: '帮我做一个 PPT 大纲：主题={主题}，听众={谁}，页数={N}，每页给标题+要点。' },
+    ];
+
+    var PACKS = {
+      hotel: { name: '民宿酒店', items: [
+        ['房型文案', '帮我写一段房型介绍文案：名称={房型名称}，价格={价格}，可住={N}人，特点={特点}，发布平台={小红书/朋友圈}。'],
+        ['询价回复', '客户问："{客户问题}"。我的房态={有房/满房}，价格={价格}，押金={押金}，退改={规则}。帮我回一条。'],
+        ['差评回复', '客户给了差评："{内容}"，帮我写诚恳回复+补偿方案。'],
+        ['节日方案', '帮我做{节日}促销方案：房源={房源}，目标={目标}，预算={预算}。'],
+        ['入住须知', '帮我写入住须知：房型={房型}，设施={设施}，注意事项={事项}。'],
+        ['周边攻略', '帮我写周边吃住玩攻略：位置={位置}，半径={公里}，适合人群={人群}。'],
+      ] },
+      food: { name: '餐饮', items: [
+        ['菜品文案', '帮我写菜品文案：菜名={菜名}，口味={口味}，食材={食材}，价格={价格}。'],
+        ['团购套餐', '帮我设计团购套餐：人均={人均}，招牌={招牌菜}，目标={引流/利润}。'],
+        ['差评回复', '客户差评："{内容}"，帮我写回复+补救。'],
+        ['活动方案', '帮我做{节日}活动：门店={门店}，目标={目标}，预算={预算}。'],
+        ['外卖简介', '帮我写外卖店铺简介：品类={品类}，特色={特色}，客单价={价格}。'],
+        ['储值话术', '帮我写会员储值话术：档位={档位}，赠送={赠送}，有效期={期限}。'],
+      ] },
+      retail: { name: '零售门店', items: [
+        ['卖点提炼', '帮我提炼商品卖点：商品={商品}，价格={价格}，目标客户={客户}。'],
+        ['海报文案', '帮我写促销海报文案：活动={活动}，力度={折扣}，时间={时间}。'],
+        ['会员日', '帮我做会员日活动方案：门店={门店}，会员数={数量}，预算={预算}。'],
+        ['清库存', '帮我写清库存话术：商品={商品}，库存={数量}，成本={成本}。'],
+        ['销售话术', '帮我写店员销售话术：商品={商品}，常见异议={异议}。'],
+      ] },
+      beauty: { name: '美业', items: [
+        ['项目介绍', '帮我写项目介绍：项目={项目}，效果={效果}，价格={价格}，时长={时长}。'],
+        ['预约提醒', '帮我写预约提醒消息：客户={客户}，时间={时间}，项目={项目}。'],
+        ['会员卡', '帮我写会员卡推销话术：卡种={卡种}，权益={权益}，价格={价格}。'],
+        ['客诉处理', '客户投诉："{内容}"，帮我写安抚+解决方案。'],
+        ['活动方案', '帮我做{节日}活动：门店={门店}，项目={项目}，目标={目标}。'],
+        ['案例文案', '帮我写案例文案：项目={项目}，客户情况={情况}，效果={效果}。'],
+      ] },
+      edu: { name: '教培', items: [
+        ['课程介绍', '帮我写课程介绍：课程={课程}，适合={人群}，课时={课时}，价格={价格}。'],
+        ['家长咨询', '家长问："{问题}"，帮我回一条专业又亲切的答复。'],
+        ['试听邀约', '帮我写试听课邀约话术：课程={课程}，时间={时间}，亮点={亮点}。'],
+        ['续费提醒', '帮我写续费提醒：学员={情况}，剩余课时={数量}，优惠={优惠}。'],
+        ['招生方案', '帮我做{季节}招生方案：科目={科目}，目标人数={人数}，预算={预算}。'],
+        ['成果展示', '帮我写学员成果展示文案：学员={情况}，进步={进步}，周期={周期}。'],
+      ] },
+      deco: { name: '装修', items: [
+        ['案例文案', '帮我写装修案例：面积={面积}，户型={户型}，风格={风格}，预算={预算}。'],
+        ['报价说明', '帮我写报价说明：项目={项目}，总价={总价}，包含={包含}，不含={不含}。'],
+        ['疑虑回答', '客户担心："{疑虑}"（增项/工期/环保），帮我专业回答。'],
+        ['活动方案', '帮我做装修活动方案：目标={目标}，优惠={优惠}，时间={时间}。'],
+        ['进度播报', '帮我写工地进度播报：阶段={阶段}，已完成={完成}，下一步={下一步}。'],
+      ] },
+      logistics: { name: '物流货运', items: [
+        ['线路报价', '帮我写线路报价说明：起点={起点}，终点={终点}，时效={时效}，价格={价格}。'],
+        ['时效承诺', '帮我写时效承诺话术：线路={线路}，正常时效={时效}，异常处理={处理}。'],
+        ['异常件', '客户货物异常："{情况}"，帮我写处理回复。'],
+        ['询价回复', '客户询价："{问题}"，帮我回一条清晰报价。'],
+        ['月结维护', '帮我写月结客户维护话术：客户={客户}，用量={用量}，账期={账期}。'],
+      ] },
+      media: { name: '自媒体/个人', items: [
+        ['选题清单', '给我 20 个{领域}选题，要具体、有钩子、适合短视频。'],
+        ['口播稿', '写 60 秒口播稿：主题={主题}，开头抓人，结尾引导关注。'],
+        ['标题优化', '给这个标题出 10 个更有点击欲的版本：{原标题}。'],
+        ['封面文案', '帮我写封面文案：主题={主题}，风格={风格}，字数≤10。'],
+        ['互动话术', '帮我写评论区互动话术：视频主题={主题}，要引导评论。'],
+        ['涨粉计划', '帮我做 30 天涨粉计划：领域={领域}，当前粉丝={数量}，每天可投入={时间}。'],
+      ] },
+    };
+
+    function getPack() {
+      try { return localStorage.getItem('wedao_pack') || ''; } catch (e) { return ''; }
+    }
+    function setPack(id) {
+      try { localStorage.setItem('wedao_pack', id); } catch (e) {}
+      renderCards();
+    }
+
+    function insertPrompt(text) {
+      var ta = document.querySelector('[data-composer-card] textarea') || document.querySelector('textarea');
+      if (!ta) return false;
+      var setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+      if (text.indexOf('{') >= 0) text = text + '\n\n（提示：把大括号里的内容换成你的实际情况，再点发送）';
+      setter.call(ta, text);
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      ta.focus();
+      return true;
+    }
+
+    function cardHtml(name, icon, prompt) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.style.cssText = 'flex:1 1 30%;min-width:150px;text-align:left;background:#111c30;border:1px solid #1f3350;border-radius:12px;padding:14px;color:#dff6ff;cursor:pointer;font:600 14px "Microsoft YaHei",sans-serif';
+      b.innerHTML = '<div style="font-size:20px;margin-bottom:6px">' + icon + '</div><div>' + name + '</div>';
+      b.onclick = function () {
+        if (insertPrompt(prompt)) {
+          var p = document.getElementById('wedao-wb'); if (p) p.remove();
+        }
+      };
+      return b;
+    }
+
+    function renderCards() {
+      var host = document.getElementById('tc-tasks-body');
+      if (!host) return;
+      host.innerHTML = '';
+      var packId = getPack();
+      var pack = PACKS[packId];
+
+      var bar = document.createElement('div');
+      bar.style.cssText = 'display:flex;gap:8px;align-items:center;margin-bottom:14px;color:#9fb6d6;font:12px "Microsoft YaHei"';
+      bar.innerHTML = '<span>行业包：</span>';
+      var sel = document.createElement('select');
+      sel.style.cssText = 'background:#0f1523;color:#dff6ff;border:1px solid #1f3350;border-radius:8px;padding:6px 10px';
+      var opt0 = document.createElement('option'); opt0.value = ''; opt0.textContent = '通用（不选行业）'; sel.appendChild(opt0);
+      Object.keys(PACKS).forEach(function (k) {
+        var o = document.createElement('option'); o.value = k; o.textContent = PACKS[k].name; sel.appendChild(o);
+      });
+      sel.value = packId;
+      sel.onchange = function () { setPack(sel.value); };
+      bar.appendChild(sel);
+      host.appendChild(bar);
+
+      var grid = document.createElement('div');
+      grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px';
+      var cards = CARDS.slice(0);
+      if (pack) {
+        cards = pack.items.map(function (it) { return { name: it[0], icon: '⭐', prompt: it[1] }; });
+      }
+      cards.forEach(function (c) { grid.appendChild(cardHtml(c.name, c.icon || '⭐', c.prompt)); });
+      host.appendChild(grid);
+
+      var moreTitle = document.createElement('div');
+      moreTitle.style.cssText = 'margin:18px 0 8px;color:#9fb6d6;font:12px "Microsoft YaHei"';
+      moreTitle.textContent = '更多';
+      host.appendChild(moreTitle);
+
+      var more = document.createElement('div');
+      more.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
+      MORE.forEach(function (m) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = m.name;
+        b.style.cssText = 'background:#0f1523;border:1px solid #1f3350;border-radius:999px;padding:8px 14px;color:#cfe0ff;cursor:pointer;font:12px "Microsoft YaHei"';
+        b.onclick = function () { if (insertPrompt(m.prompt)) { var p = document.getElementById('wedao-wb'); if (p) p.remove(); } };
+        more.appendChild(b);
+      });
+      host.appendChild(more);
+    }
+
+    function ensureNav() {
+      var box0 = document.getElementById('wedao-wb');
+      if (!box0) return;
+      var side = box0.children[1] && box0.children[1].children[0];
+      if (!side) return;
+      if (document.getElementById('tc-tasks-nav')) return;
+      var b = document.createElement('button');
+      b.id = 'tc-tasks-nav';
+      b.type = 'button';
+      b.textContent = '任务模板';
+      b.style.cssText = 'text-align:left;background:transparent;border:0;color:#dff6ff;padding:10px 14px;cursor:pointer;font:600 13px "Microsoft YaHei",sans-serif;border-left:3px solid transparent';
+      b.onclick = function () { showTasks(); };
+      side.insertBefore(b, side.firstChild);
+    }
+
+    function showTasks() {
+      var box = document.getElementById('wedao-wb');
+      if (!box) return;
+      var body = box.children[1];
+      if (!body) return;
+      var old = document.getElementById('tc-tasks-body');
+      if (old) { old.remove(); return; }
+      var wrap = document.createElement('div');
+      wrap.id = 'tc-tasks-body';
+      wrap.style.cssText = 'flex:1;overflow:auto;padding:18px;background:#0b1220';
+      body.appendChild(wrap);
+      var fr = document.getElementById('wedao-wb-frame');
+      if (fr) fr.style.display = 'none';
+      var ovl = document.getElementById('wedao-wb-loading');
+      if (ovl) ovl.style.display = 'none';
+      renderCards();
+    }
+
+    function tick() { ensureNav(); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
+    [1500, 3000, 5000].forEach(function (ms) { setTimeout(tick, ms); });
+    setInterval(tick, 3000);
+  } catch (e) {}
+})();
+
+/* TAICORE_WB_NAV_DELEGATE：用事件委托保证「AI 工作台」按钮始终可点 */
+(function () {
+  try {
+    if (window.__tcWbDelegate) return;
+    window.__tcWbDelegate = true;
+    function open(e) {
+      var t = e.target;
+      var nav = t && t.closest && t.closest('#wedao-wb-nav');
+      if (!nav) return;
+      e.preventDefault();
+      e.stopPropagation();
+      try { if (window.__wedaoOpenPanel) window.__wedaoOpenPanel(); } catch (err) {}
+    }
+    document.addEventListener('pointerdown', open, true);
+    document.addEventListener('click', open, true);
   } catch (e) {}
 })();
