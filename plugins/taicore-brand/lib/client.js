@@ -1319,6 +1319,27 @@ window.__ModuleLoader__.load({
     function setPack(id) { try { localStorage.setItem('wedao_pack', id); } catch (e) {} renderCards(); }
 
     function fillComposer(text) {
+      var ce = document.querySelector('[data-composer-card] [contenteditable="true"]') || document.querySelector('[data-composer-card] [role="textbox"]');
+      if (ce) {
+        try { ce.innerHTML = ''; } catch (e) {}
+        ce.focus();
+        try {
+          var sel = window.getSelection();
+          var range = document.createRange();
+          range.selectNodeContents(ce);
+          sel.removeAllRanges();
+          sel.addRange(range);
+          document.execCommand('insertText', false, text);
+        } catch (e) {}
+        if (!(ce.innerText || '').trim()) {
+          ce.innerHTML = '';
+          var p = document.createElement('p');
+          p.textContent = text;
+          ce.appendChild(p);
+          ce.dispatchEvent(new InputEvent('input', { bubbles: true, cancelable: true, inputType: 'insertText', data: text }));
+        }
+        return true;
+      }
       var ta = document.querySelector('[data-composer-card] textarea') || document.querySelector('textarea');
       if (!ta) return false;
       var setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
@@ -1328,16 +1349,17 @@ window.__ModuleLoader__.load({
       return true;
     }
     function sendNow() {
-      var btn = null;
-      document.querySelectorAll('button').forEach(function (b) {
-        var a = (b.getAttribute('aria-label') || '') + (b.getAttribute('title') || '');
-        if (!btn && /发送|send/i.test(a)) btn = b;
-      });
-      if (btn) { btn.click(); return true; }
-      var ta = document.querySelector('[data-composer-card] textarea') || document.querySelector('textarea');
-      if (!ta) return false;
-      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
-      return true;
+      if (window.__tcSending) return;
+      window.__tcSending = true;
+      setTimeout(function(){ window.__tcSending = false; }, 3000);
+      var n = 0;
+      (function trySend() {
+        var b = document.querySelector('button[aria-label="发送消息"]') || document.querySelector('button.uV2eYG_primary');
+        if (b && !b.disabled) { b.click(); return; }
+        if (n++ < 12) { setTimeout(trySend, 150); return; }
+        var ta = document.querySelector('[data-composer-card] textarea') || document.querySelector('textarea');
+        if (ta) ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
+      })();
     }
     function closePanel() { var p = document.getElementById('wedao-wb'); if (p) p.remove(); }
 
@@ -1363,8 +1385,9 @@ window.__ModuleLoader__.load({
       send.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer;font:600 14px "Microsoft YaHei"';
       send.onclick = function () {
         if (!fillComposer(ta.value)) { if (window.tcToast) window.tcToast('没找到输入框，请先打开一个会话'); return; }
-        closePanel();
-        setTimeout(function () { sendNow(); if (window.tcToast) window.tcToast('已发送'); }, 350);
+        var text = ta.value;
+        setTimeout(function () { sendNow(); }, 200);
+        miniChat(text);
       };
       var back = document.createElement('button');
       back.textContent = '返回';
@@ -1374,6 +1397,61 @@ window.__ModuleLoader__.load({
       wrap.appendChild(h); wrap.appendChild(tip); wrap.appendChild(ta); wrap.appendChild(row);
       host.appendChild(wrap);
       ta.focus();
+    }
+
+
+    function miniChat(userText) {
+      var host = document.getElementById('tc-tasks-body');
+      if (!host) return;
+      host.innerHTML = '';
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'max-width:820px;display:flex;flex-direction:column;gap:12px';
+
+      var head = document.createElement('div');
+      head.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:4px';
+      var title = document.createElement('div');
+      title.textContent = '对话中';
+      title.style.cssText = 'color:#dff6ff;font:700 16px "Microsoft YaHei"';
+      var back = document.createElement('button');
+      back.textContent = '返回模板';
+      back.style.cssText = 'background:#1c2740;color:#cfe0ff;border:1px solid #2a3f60;border-radius:8px;padding:6px 12px;cursor:pointer;font:12px "Microsoft YaHei"';
+      back.onclick = function () { renderCards(); };
+      head.appendChild(title); head.appendChild(back);
+
+      var mine = document.createElement('div');
+      mine.style.cssText = 'align-self:flex-end;max-width:80%;background:#16324f;color:#dff6ff;border-radius:12px;padding:12px 14px;font:14px/1.7 "Microsoft YaHei";white-space:pre-wrap';
+      mine.textContent = userText;
+
+      var ans = document.createElement('div');
+      ans.style.cssText = 'align-self:flex-start;max-width:88%;background:#0f1523;border:1px solid #1f3350;color:#dff6ff;border-radius:12px;padding:14px;font:14px/1.8 "Microsoft YaHei";white-space:pre-wrap;min-height:60px';
+      ans.textContent = '正在思考…';
+
+      wrap.appendChild(head); wrap.appendChild(mine); wrap.appendChild(ans);
+      host.appendChild(wrap);
+
+      var last = '';
+      var ticks = 0;
+      var timer = setInterval(function () {
+        ticks++;
+        var bubbles = [...document.querySelectorAll('.bt-bubble, [data-chat-flow-key]')];
+        var texts = bubbles.map(function (b) { return (b.textContent || '').trim(); }).filter(Boolean);
+        var cand = '';
+        for (var i = texts.length - 1; i >= 0; i--) {
+          var t = texts[i];
+          if (t.indexOf(userText.slice(0, 12)) === 0) continue;
+          if (t === userText.slice(0, t.length)) continue;
+          cand = t;
+          break;
+        }
+        if (cand && cand !== last) {
+          last = cand;
+          ans.textContent = cand;
+          host.scrollTop = host.scrollHeight;
+        }
+        if (ticks > 240) clearInterval(timer);
+      }, 600);
+
+      wrap.addEventListener('DOMNodeRemoved', function () { clearInterval(timer); });
     }
 
     function cardButton(name, icon, prompt) {
@@ -1450,7 +1528,7 @@ window.__ModuleLoader__.load({
       var body = box.children[1];
       if (!body) return;
       var old = document.getElementById('tc-tasks-body');
-      if (old) { old.remove(); return; }
+      if (old) { renderCards(); return; }
       var wrap = document.createElement('div');
       wrap.id = 'tc-tasks-body';
       wrap.style.cssText = 'flex:1;overflow:auto;padding:18px;background:#0b1220';
