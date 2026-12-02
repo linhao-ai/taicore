@@ -377,7 +377,32 @@ window.__ModuleLoader__.load({
       if (f) f.style.display = '';
       var real = /^https?:/.test(url) ? url : (BASE + url);
       if (f) f.src = 'about:blank';
-      ensureSvc(real, function () { if (f) f.src = real; });
+      ensureSvc(real, function () {
+        var tries = 0;
+        var ov = document.getElementById('wedao-wb-loading');
+        function fail(msg) {
+          if (!ov) return;
+          ov.style.display = 'flex';
+          ov.innerHTML = '';
+          var t = document.createElement('div'); t.textContent = msg;
+          t.style.cssText = 'color:#8ff0ff;font:600 13px "Microsoft YaHei"';
+          var b = document.createElement('button'); b.textContent = '重试';
+          b.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:8px 18px;cursor:pointer;font:600 13px "Microsoft YaHei"';
+          b.onclick = function () { if (ov) { ov.innerHTML = '正在启动服务…'; } openPage(url); };
+          ov.appendChild(t); ov.appendChild(b);
+        }
+        (function tick() {
+          fetch(real, { mode: 'no-cors', cache: 'no-store' }).then(function () {
+            if (ov) { ov.innerHTML = ''; ov.style.display = 'none'; }
+            if (f) f.src = real;
+          }).catch(function () {
+            if (++tries < 150) {
+              if (ov && tries % 5 === 0) ov.textContent = '正在启动服务… ' + Math.round(tries * 0.4) + 's';
+              setTimeout(tick, 400);
+            } else fail('服务启动失败，请稍后重试');
+          });
+        })();
+      });
       var t = document.getElementById('wedao-wb-title');
       if (t) t.textContent = (FEATURES.find(function (x) { return x.url === url; }) || {}).name || '';
     }
