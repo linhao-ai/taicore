@@ -136,6 +136,31 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // UPDATE_APPLY：下载最新安装包并启动安装
+  if (u.pathname === '/update/apply' && req.method === 'POST') {
+    (async () => {
+      try {
+        const r = await fetch('https://dl.wedao.org.cn/assets/app/latest.json?t=' + Date.now());
+        const latest = await r.json();
+        if (!latest || !latest.url) return send(res, 500, { ok: false, reason: 'no latest.json' });
+        const file = path.join(os.tmpdir(), 'WeDAO-Setup-' + latest.version + '.exe');
+        send(res, 200, { ok: true, version: latest.version, file });
+        const dl = spawn('curl.exe', ['-sSL', '--retry', '5', '-o', file, latest.url], { detached: true, stdio: 'ignore', windowsHide: true });
+        dl.on('exit', () => {
+          try {
+            if (fs.existsSync(file) && fs.statSync(file).size > 50 * 1024 * 1024) {
+              spawn(file, ['/S'], { detached: true, stdio: 'ignore' }).unref();
+            }
+          } catch (e) {}
+        });
+        dl.unref();
+      } catch (e) {
+        try { send(res, 500, { ok: false, reason: e.message }); } catch (x) {}
+      }
+    })();
+    return;
+  }
+
   if (u.pathname === '/stop') {
     return send(res, 200, { ok: stop(u.searchParams.get('name') || '') });
   }

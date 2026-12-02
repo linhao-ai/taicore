@@ -674,6 +674,20 @@ window.__ModuleLoader__.load({
     if (!document.querySelector('.wedao-tech-glow')) {
       var d = document.createElement('div'); d.className = 'wedao-tech-glow';
       document.body.appendChild(d);
+      var ap = document.getElementById('wedao-update-apply');
+      if (ap) {
+        ap.onclick = function () {
+          ap.disabled = true;
+          ap.textContent = '正在下载…';
+          fetch('http://127.0.0.1:8799/update/apply', { method: 'POST' })
+            .then(function (r) { return r.json(); })
+            .then(function (j) {
+              if (j && j.ok) { ap.textContent = '下载中，完成后自动安装'; }
+              else { ap.disabled = false; ap.textContent = '失败，点此重试'; }
+            })
+            .catch(function () { ap.disabled = false; ap.textContent = '失败，点此重试'; });
+        };
+      }
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject);
@@ -699,8 +713,8 @@ window.__ModuleLoader__.load({
       d.innerHTML = '<div style="font-weight:800;margin-bottom:6px">发现新版本 ' + latest.version + '</div>' +
         '<div style="color:#8ba0bf;font-size:12px;margin-bottom:10px;line-height:1.6">' +
         String(latest.notes || '').slice(0, 60) + '</div>' +
-        '<a href="' + latest.url + '" target="_blank" style="display:inline-block;padding:8px 16px;border-radius:9px;' +
-        'background:linear-gradient(135deg,#22d3ee,#6366f1);color:#04121a;font-weight:800;text-decoration:none">立即下载</a>' +
+        '<button id="wedao-update-apply" style="display:inline-block;padding:8px 16px;border-radius:9px;border:0;cursor:pointer;' +
+        'background:linear-gradient(135deg,#22d3ee,#6366f1);color:#04121a;font-weight:800">立即更新</button>' +
         '<button id="wedao-update-later" style="margin-left:8px;background:transparent;border:1px solid rgba(120,200,255,.25);' +
         'color:#bff3ff;border-radius:9px;padding:8px 12px;cursor:pointer">稍后</button>';
       document.body.appendChild(d);
