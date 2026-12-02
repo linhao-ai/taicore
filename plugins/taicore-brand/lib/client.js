@@ -1198,30 +1198,31 @@ window.__ModuleLoader__.load({
   } catch (e) {}
 })();
 
-/* TAICORE_TASKS：通用任务卡片 + 行业包（单一包，可切换） */
+
+/* TAICORE_TASKS_B：通用任务卡片 + 行业包 + 面板内编辑发送 */
 (function () {
   try {
-    if (window.__tcTasks) return;
-    window.__tcTasks = true;
+    if (window.__tcTasksB) return;
+    window.__tcTasksB = true;
 
     var CARDS = [
       { id: 'copy', name: '写文案', icon: '✍️', prompt: '帮我写 3 版中文文案。\n平台：{平台}\n产品/服务：{产品}\n卖点：{卖点}\n要求：口语化、不夸张、可以直接发。' },
-      { id: 'img', name: '做图', icon: '🖼️', prompt: '我要做一张图。\n用途：{主图/海报/详情页}\n产品/服务：{产品}\n风格：{简洁/高级/促销}\n文字放这些：{标题和卖点}\n请给我画面描述和排版建议。' },
-      { id: 'reply', name: '回消息', icon: '💬', prompt: '帮我回这条客户消息：\n"{对方原话}"\n我的身份：{身份}\n希望结果：{成交/安抚/解释}\n给我 3 条回复，语气自然。' },
-      { id: 'plan', name: '做方案', icon: '📅', prompt: '帮我做一个可执行方案。\n场合：{开业/节日/活动/月度}\n目标：{拉新/复购/清库存}\n预算：{金额或"低成本"}\n给我：目标、动作、时间表、话术、物料清单。' },
-      { id: 'table', name: '做表格', icon: '📊', prompt: '帮我做一张表：{报价单/排班表/库存表/收支表}\n需要的列：{列名}\n数据特点：{行数/周期}\n先给表头设计和示例行，再给填好的表格。' },
-      { id: 'text', name: '处理文字', icon: '📝', prompt: '帮我处理这段文字：\n"""\n{把原文粘贴在这里}\n"""\n要做的处理：{总结/改写/翻译/润色}\n目标读者：{谁}\n给我处理后的版本。' },
+      { id: 'img', name: '做图', icon: '🖼️', prompt: '我要做一张图。\n用途：{主图/海报/详情页}\n产品/服务：{产品}\n风格：{简洁/高级/促销}\n文字放这些：{标题和卖点}' },
+      { id: 'reply', name: '回消息', icon: '💬', prompt: '帮我回这条客户消息：\n"{对方原话}"\n我的身份：{身份}\n希望结果：{成交/安抚/解释}\n给我 3 条回复。' },
+      { id: 'plan', name: '做方案', icon: '📅', prompt: '帮我做一个可执行方案。\n场合：{开业/节日/活动/月度}\n目标：{拉新/复购/清库存}\n预算：{金额或"低成本"}' },
+      { id: 'table', name: '做表格', icon: '📊', prompt: '帮我做一张表：{报价单/排班表/库存表/收支表}\n需要的列：{列名}\n数据特点：{行数/周期}' },
+      { id: 'text', name: '处理文字', icon: '📝', prompt: '帮我处理这段文字：\n"""\n{把原文粘贴在这里}\n"""\n要做的处理：{总结/改写/翻译/润色}' },
     ];
 
     var MORE = [
       { name: '视频脚本', prompt: '帮我写一个 30 秒短视频脚本：产品={产品}，卖点={卖点}，给我分镜+口播+字幕。' },
-      { name: '口播稿', prompt: '写一段 60 秒口播稿：主题={主题}，人设={人设}，开头要抓人，结尾要有行动号召。' },
-      { name: '标题优化', prompt: '给这个标题出 10 个更吸引人的版本：{原标题}，要符合平台调性。' },
+      { name: '口播稿', prompt: '写一段 60 秒口播稿：主题={主题}，人设={人设}。' },
+      { name: '标题优化', prompt: '给这个标题出 10 个更吸引人的版本：{原标题}。' },
       { name: '差评回复', prompt: '客户给了差评："{差评内容}"，帮我写一条诚恳的回复，含补救方案。' },
       { name: '客户跟进', prompt: '帮我写一条跟进消息：客户情况={情况}，上次沟通={内容}，目标={目标}。' },
       { name: '周报', prompt: '帮我写本周周报：主要工作={做的事}，数据={结果}，下周计划={计划}。' },
       { name: '简历优化', prompt: '帮我优化这段简历经历：{原文}，要突出结果和数据。' },
-      { name: 'PPT 大纲', prompt: '帮我做一个 PPT 大纲：主题={主题}，听众={谁}，页数={N}，每页给标题+要点。' },
+      { name: 'PPT 大纲', prompt: '帮我做一个 PPT 大纲：主题={主题}，听众={谁}，页数={N}。' },
     ];
 
     var PACKS = {
@@ -1288,35 +1289,73 @@ window.__ModuleLoader__.load({
       ] },
     };
 
-    function getPack() {
-      try { return localStorage.getItem('wedao_pack') || ''; } catch (e) { return ''; }
-    }
-    function setPack(id) {
-      try { localStorage.setItem('wedao_pack', id); } catch (e) {}
-      renderCards();
-    }
+    function getPack() { try { return localStorage.getItem('wedao_pack') || ''; } catch (e) { return ''; } }
+    function setPack(id) { try { localStorage.setItem('wedao_pack', id); } catch (e) {} renderCards(); }
 
-    function insertPrompt(text) {
+    function fillComposer(text) {
       var ta = document.querySelector('[data-composer-card] textarea') || document.querySelector('textarea');
       if (!ta) return false;
       var setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
-      if (text.indexOf('{') >= 0) text = text + '\n\n（提示：把大括号里的内容换成你的实际情况，再点发送）';
       setter.call(ta, text);
       ta.dispatchEvent(new Event('input', { bubbles: true }));
       ta.focus();
       return true;
     }
+    function sendNow() {
+      var btn = null;
+      document.querySelectorAll('button').forEach(function (b) {
+        var a = (b.getAttribute('aria-label') || '') + (b.getAttribute('title') || '');
+        if (!btn && /发送|send/i.test(a)) btn = b;
+      });
+      if (btn) { btn.click(); return true; }
+      var ta = document.querySelector('[data-composer-card] textarea') || document.querySelector('textarea');
+      if (!ta) return false;
+      ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, bubbles: true, cancelable: true }));
+      return true;
+    }
+    function closePanel() { var p = document.getElementById('wedao-wb'); if (p) p.remove(); }
 
-    function cardHtml(name, icon, prompt) {
+    function showEditor(title, prompt) {
+      var host = document.getElementById('tc-tasks-body');
+      if (!host) return;
+      host.innerHTML = '';
+      var wrap = document.createElement('div');
+      wrap.style.cssText = 'max-width:760px';
+      var h = document.createElement('div');
+      h.textContent = title;
+      h.style.cssText = 'color:#dff6ff;font:700 18px "Microsoft YaHei",sans-serif;margin-bottom:6px';
+      var tip = document.createElement('div');
+      tip.textContent = '把大括号里的内容换成你的实际情况，然后点「发送」';
+      tip.style.cssText = 'color:#8fa8c8;font:12px "Microsoft YaHei";margin-bottom:10px';
+      var ta = document.createElement('textarea');
+      ta.value = prompt;
+      ta.style.cssText = 'width:100%;height:260px;background:#0f1523;color:#dff6ff;border:1px solid #1f3350;border-radius:12px;padding:14px;font:14px/1.7 "Microsoft YaHei",sans-serif;resize:vertical';
+      var row = document.createElement('div');
+      row.style.cssText = 'display:flex;gap:10px;margin-top:12px';
+      var send = document.createElement('button');
+      send.textContent = '发送';
+      send.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:10px;padding:10px 22px;cursor:pointer;font:600 14px "Microsoft YaHei"';
+      send.onclick = function () {
+        if (!fillComposer(ta.value)) { if (window.tcToast) window.tcToast('没找到输入框，请先打开一个会话'); return; }
+        closePanel();
+        setTimeout(function () { sendNow(); if (window.tcToast) window.tcToast('已发送'); }, 350);
+      };
+      var back = document.createElement('button');
+      back.textContent = '返回';
+      back.style.cssText = 'background:#1c2740;color:#cfe0ff;border:1px solid #2a3f60;border-radius:10px;padding:10px 22px;cursor:pointer;font:600 14px "Microsoft YaHei"';
+      back.onclick = function () { renderCards(); };
+      row.appendChild(send); row.appendChild(back);
+      wrap.appendChild(h); wrap.appendChild(tip); wrap.appendChild(ta); wrap.appendChild(row);
+      host.appendChild(wrap);
+      ta.focus();
+    }
+
+    function cardButton(name, icon, prompt) {
       var b = document.createElement('button');
       b.type = 'button';
       b.style.cssText = 'flex:1 1 30%;min-width:150px;text-align:left;background:#111c30;border:1px solid #1f3350;border-radius:12px;padding:14px;color:#dff6ff;cursor:pointer;font:600 14px "Microsoft YaHei",sans-serif';
       b.innerHTML = '<div style="font-size:20px;margin-bottom:6px">' + icon + '</div><div>' + name + '</div>';
-      b.onclick = function () {
-        if (insertPrompt(prompt)) {
-          var p = document.getElementById('wedao-wb'); if (p) p.remove();
-        }
-      };
+      b.onclick = function () { showEditor(name, prompt); };
       return b;
     }
 
@@ -1343,18 +1382,14 @@ window.__ModuleLoader__.load({
 
       var grid = document.createElement('div');
       grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px';
-      var cards = CARDS.slice(0);
-      if (pack) {
-        cards = pack.items.map(function (it) { return { name: it[0], icon: '⭐', prompt: it[1] }; });
-      }
-      cards.forEach(function (c) { grid.appendChild(cardHtml(c.name, c.icon || '⭐', c.prompt)); });
+      var cards = pack ? pack.items.map(function (it) { return { name: it[0], icon: '⭐', prompt: it[1] }; }) : CARDS.slice(0);
+      cards.forEach(function (c) { grid.appendChild(cardButton(c.name, c.icon || '⭐', c.prompt)); });
       host.appendChild(grid);
 
-      var moreTitle = document.createElement('div');
-      moreTitle.style.cssText = 'margin:18px 0 8px;color:#9fb6d6;font:12px "Microsoft YaHei"';
-      moreTitle.textContent = '更多';
-      host.appendChild(moreTitle);
-
+      var mt = document.createElement('div');
+      mt.style.cssText = 'margin:18px 0 8px;color:#9fb6d6;font:12px "Microsoft YaHei"';
+      mt.textContent = '更多';
+      host.appendChild(mt);
       var more = document.createElement('div');
       more.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px';
       MORE.forEach(function (m) {
@@ -1362,16 +1397,16 @@ window.__ModuleLoader__.load({
         b.type = 'button';
         b.textContent = m.name;
         b.style.cssText = 'background:#0f1523;border:1px solid #1f3350;border-radius:999px;padding:8px 14px;color:#cfe0ff;cursor:pointer;font:12px "Microsoft YaHei"';
-        b.onclick = function () { if (insertPrompt(m.prompt)) { var p = document.getElementById('wedao-wb'); if (p) p.remove(); } };
+        b.onclick = function () { showEditor(m.name, m.prompt); };
         more.appendChild(b);
       });
       host.appendChild(more);
     }
 
     function ensureNav() {
-      var box0 = document.getElementById('wedao-wb');
-      if (!box0) return;
-      var side = box0.children[1] && box0.children[1].children[0];
+      var box = document.getElementById('wedao-wb');
+      if (!box) return;
+      var side = box.children[1] && box.children[1].children[0];
       if (!side) return;
       if (document.getElementById('tc-tasks-nav')) return;
       var b = document.createElement('button');
@@ -1408,6 +1443,7 @@ window.__ModuleLoader__.load({
   } catch (e) {}
 })();
 
+
 /* TAICORE_WB_NAV_DELEGATE：用事件委托保证「AI 工作台」按钮始终可点 */
 (function () {
   try {
@@ -1423,5 +1459,22 @@ window.__ModuleLoader__.load({
     }
     document.addEventListener('pointerdown', open, true);
     document.addEventListener('click', open, true);
+  } catch (e) {}
+})();
+
+/* TAICORE_TOAST：操作反馈 */
+(function () {
+  try {
+    window.tcToast = function (msg) {
+      var old = document.getElementById('tc-toast');
+      if (old) old.remove();
+      var d = document.createElement('div');
+      d.id = 'tc-toast';
+      d.textContent = msg;
+      d.style.cssText = 'position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:#16324f;color:#dff6ff;padding:12px 20px;border-radius:10px;font:600 13px "Microsoft YaHei",sans-serif;z-index:2147483700;box-shadow:0 8px 30px rgba(0,0,0,.45);opacity:0;transition:opacity .2s';
+      document.body.appendChild(d);
+      requestAnimationFrame(function () { d.style.opacity = '1'; });
+      setTimeout(function () { d.style.opacity = '0'; setTimeout(function () { d.remove(); }, 300); }, 2200);
+    };
   } catch (e) {}
 })();
