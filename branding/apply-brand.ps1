@@ -313,3 +313,19 @@ if (Test-Path $feDir) {
     }
   }
 }
+
+
+# WEDAO_VOICE_DEFAULT：新安装的 profile 默认包含语音输入
+$ob = Join-Path $Upstream 'dsh-desktop/node_modules/@deepseek-ai/dsh-official-bundles/lib/index.js'
+if (Test-Path $ob) {
+  $t = [System.IO.File]::ReadAllText($ob)
+  $old = 'web: { bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app"] }'
+  $new = 'web: { bundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "@deepseek-ai/dsh-experimental-voice-input-bundle"] }'
+  if ($t.Contains($old)) {
+    $t = $t.Replace($old, $new)
+    [System.IO.File]::WriteAllText($ob, $t, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host '[ok] voice bundle enabled by default'
+  } else {
+    Write-Host '[warn] voice bundle template pattern not found'
+  }
+}

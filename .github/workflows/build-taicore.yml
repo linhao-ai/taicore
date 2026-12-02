@@ -79,6 +79,14 @@ jobs:
         working-directory: upstream
         run: bash dsh-tauri/scripts/stage-payload.sh
 
+      - name: Install voice engine # WEDAO_VOICE_ENGINE
+        shell: pwsh
+        run: |
+          $pp = 'upstream/dsh-tauri/pp'
+          if (-not (Test-Path $pp)) { throw "payload dir not found: $pp" }
+          npm install --prefix $pp sherpa-onnx-node@1.13.8 --no-save --no-audit --no-fund --registry https://registry.npmmirror.com
+          Write-Host "[voice] installed sherpa-onnx"
+
       - name: Slim payload (drop npm, source maps, tests)
         shell: pwsh
         run: |
