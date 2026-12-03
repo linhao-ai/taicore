@@ -732,6 +732,12 @@ window.__ModuleLoader__.load({
           var latest = j.latest;
           var seen = '';
           try { seen = localStorage.getItem(KEY) || ''; } catch (e) {}
+          var current = j.current || '';
+          if (j.hasUpdate === false || (current && latest.version === current)) {
+            try { localStorage.setItem(KEY, latest.version); } catch (e) {}
+            return;
+          }
+          if (j.hasUpdate === true) { show(latest); return; }
           if (!seen) { try { localStorage.setItem(KEY, latest.version); } catch (e) {} return; }
           if (seen !== latest.version) show(latest);
         })
@@ -1813,20 +1819,20 @@ window.__ModuleLoader__.load({
   } catch (e) {}
 })();
 
-/* TAICORE_RIGHT_COL_AUTO：右侧栏有内容时自动展开（预览可用），空时收起 */
+
+/* TAICORE_RIGHT_COL_AUTO：默认收起右侧栏；有图片/视频/网页预览时展开 */
 (function () {
   try {
-    if (window.__tcRightAuto) return;
-    window.__tcRightAuto = true;
-
-    var old = document.getElementById('tc-hide-right-col');
-    if (old) old.remove();
+    if (window.__tcRightAuto2) return;
+    window.__tcRightAuto2 = true;
 
     var st = document.createElement('style');
-    st.id = 'tc-right-auto-style';
+    st.id = 'tc-right-auto2-style';
     st.textContent = [
-      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) clamp(280px,32vw,520px) !important}',
-      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:block !important}'
+      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) clamp(300px,34vw,540px) !important}',
+      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:block !important}',
+      'body:not(.wedao-right-open)[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) 0px !important}',
+      'body:not(.wedao-right-open)[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:none !important}'
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
 
@@ -1836,13 +1842,14 @@ window.__ModuleLoader__.load({
       var col = frame.children[2];
       var has = false;
       if (col) {
-        has = !!col.querySelector('img,canvas,video,iframe,svg,pre,table,code');
+        has = !!col.querySelector('img,canvas,video,iframe');
       }
-      if (has) document.body.classList.add('wedao-right-open');
-      else document.body.classList.remove('wedao-right-open');
+      document.body.classList.toggle('wedao-right-open', has);
     }
     scan();
-    setInterval(scan, 700);
-    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true, characterData: true });
+    setInterval(scan, 600);
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   } catch (e) {}
 })();
+
+
