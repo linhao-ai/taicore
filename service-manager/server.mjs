@@ -161,6 +161,23 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // UPDATE_CHECK：查询最新版本
+  if (u.pathname === '/update/check') {
+    (async () => {
+      try {
+        const r = await fetch('https://dl.wedao.org.cn/assets/app/latest.json?t=' + Date.now());
+        const latest = await r.json();
+        let current = '';
+        try { current = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version || ''; } catch (e) {}
+        const hasUpdate = !!(latest && latest.version && latest.version !== current);
+        send(res, 200, { ok: true, current, hasUpdate, latest });
+      } catch (e) {
+        send(res, 500, { ok: false, reason: e.message });
+      }
+    })();
+    return;
+  }
+
   if (u.pathname === '/stop') {
     return send(res, 200, { ok: stop(u.searchParams.get('name') || '') });
   }
