@@ -1836,11 +1836,7 @@ window.__ModuleLoader__.load({
       var col = frame.children[2];
       var has = false;
       if (col) {
-        var t = (col.innerText || '').trim();
-        has = col.childElementCount > 0 && t.length > 0;
-        if (!has) {
-          has = !!col.querySelector('img,canvas,video,iframe,pre,table');
-        }
+        has = !!col.querySelector('img,canvas,video,iframe,svg,pre,table,code');
       }
       if (has) document.body.classList.add('wedao-right-open');
       else document.body.classList.remove('wedao-right-open');

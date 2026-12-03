@@ -40,6 +40,22 @@ function findAppDir() {
 
 let started = false;
 
+async function warm() {
+  const names = ['img', 'video', 'team', 'huoke', 'account', 'usage'];
+  for (let round = 0; round < 6; round++) {
+    let ok = 0;
+    for (const n of names) {
+      try {
+        const r = await fetch('http://127.0.0.1:8799/ensure?name=' + n, { method: 'GET' });
+        if (r.ok) ok++;
+      } catch (e) {}
+    }
+    log('warm round ' + round + ' ok=' + ok + '/' + names.length);
+    if (ok === names.length) return;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+}
+
 function start(ctx) {
   if (started) return;
   started = true;
@@ -59,6 +75,7 @@ function start(ctx) {
     });
     child.unref();
     log('spawned pid=' + child.pid);
+    warm();
   } catch (e) {
     log('spawn error ' + e.message);
   }
