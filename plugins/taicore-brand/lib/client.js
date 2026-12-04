@@ -1853,3 +1853,75 @@ window.__ModuleLoader__.load({
 })();
 
 
+
+/* TAICORE_MENU_UPDATE：把上游"检查客户端更新/更新源"换成我们的 */
+(function () {
+  try {
+    if (window.__tcMenuUpdate) return;
+    window.__tcMenuUpdate = true;
+
+    function hideUpstream(root) {
+      var nodes = [...root.querySelectorAll('div,li,button,a')];
+      nodes.forEach(function (el) {
+        var t = (el.textContent || '').trim();
+        if (!t || t.length > 60) return;
+        if (t.indexOf('检查客户端更新') === 0) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
+        if (t.indexOf('更新源') === 0) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
+        if (t.indexOf('自动安装客户端更新') === 0) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
+        if (/^https:\/\/(github|gitee)\.com/i.test(t)) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
+        if (t.indexOf('复制') === 0 && el.parentElement && el.parentElement.textContent.indexOf('http') >= 0) { el.style.display = 'none'; }
+      });
+    }
+
+    function addOurItem(root) {
+      if (root.querySelector('#tc-check-update')) return;
+      var btns = [...root.querySelectorAll('div,button')].filter(function (b) {
+        var t = (b.textContent || '').trim();
+        return t === '重新加载' || t.indexOf('关于 为道') === 0 || t.indexOf('关于') === 0;
+      });
+      var anchor = btns[0];
+      var row = document.createElement('div');
+      row.id = 'tc-check-update';
+      row.textContent = '检查更新（为道）';
+      row.style.cssText = 'padding:10px 14px;cursor:pointer;color:#dff6ff;font:600 13px "Microsoft YaHei",sans-serif;border-top:1px solid rgba(120,200,255,.12)';
+      row.onclick = function (e) {
+        e.stopPropagation();
+        row.textContent = '正在检查…';
+        fetch('http://127.0.0.1:8799/update/check', { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (j && j.hasUpdate) {
+              row.textContent = '发现 ' + j.latest.version + '，点击开始更新';
+              row.onclick = function () {
+                row.textContent = '正在下载…';
+                fetch('http://127.0.0.1:8799/update/apply', { method: 'POST' }).catch(function () {});
+              };
+            } else {
+              row.textContent = '已是最新版本（' + (j && j.current ? j.current : '') + '）';
+              if (window.tcToast) window.tcToast('已是最新版本');
+            }
+          })
+          .catch(function () { row.textContent = '检查失败，稍后再试'; });
+      };
+      if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(row, anchor.nextSibling);
+      else root.appendChild(row);
+    }
+
+    function scan() {
+      var menu = [...document.querySelectorAll('div')].filter(function (d) {
+        var t = (d.textContent || '');
+        return t.indexOf('检查客户端更新') >= 0 && t.length < 1200 && d.children.length >= 3;
+      }).pop();
+      if (!menu) return;
+      hideUpstream(menu);
+      addOurItem(menu);
+      try {
+        var chip = [...menu.querySelectorAll('div,span')].filter(function (x) { return /^v\\d+\\.\\d+\\.\\d+$/.test((x.textContent || '').trim()) && x.children.length === 0; })[0];
+        if (chip && window.__wedaoVersion) chip.textContent = 'v' + window.__wedaoVersion;
+      } catch (e) {}
+    }
+    scan();
+    setInterval(scan, 800);
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+  } catch (e) {}
+})();
