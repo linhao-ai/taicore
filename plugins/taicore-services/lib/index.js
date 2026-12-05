@@ -76,6 +76,19 @@ function start(ctx) {
     child.unref();
     log('spawned pid=' + child.pid);
     warm();
+    // 手机访问桥（本地反向代理，指向当前实例）
+    try {
+      const bridge = path.join(appDir, 'tools', 'dsh-token-proxy.mjs');
+      if (existsSync(bridge)) {
+        const b = spawn(exe, [bridge], { detached: true, stdio: 'ignore', windowsHide: true });
+        b.unref();
+        log('bridge pid=' + b.pid);
+      } else {
+        log('bridge missing');
+      }
+    } catch (e) {
+      log('bridge error ' + e.message);
+    }
   } catch (e) {
     log('spawn error ' + e.message);
   }

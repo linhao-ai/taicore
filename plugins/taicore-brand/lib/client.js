@@ -1111,6 +1111,43 @@ window.__ModuleLoader__.load({
       box.appendChild(f);
       document.body.appendChild(box);
       document.getElementById('tc-mobile-x').onclick = function () { box.remove(); };
+
+      var head = box.firstChild;
+      var wan = document.createElement('button');
+      wan.id = 'tc-mobile-wan';
+      wan.textContent = '外网访问';
+      wan.style.cssText = 'background:#2563eb;color:#fff;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:12px;margin-right:8px';
+      head.insertBefore(wan, document.getElementById('tc-mobile-x'));
+
+      function showWan(url) {
+        var ov = document.createElement('div');
+        ov.id = 'tc-wan-panel';
+        ov.style.cssText = 'position:absolute;left:0;right:0;top:44px;bottom:0;background:#0b1220;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px';
+        ov.innerHTML = '<div style="color:#8ff0ff;font:700 14px Microsoft YaHei">外网访问地址（手机流量也能开）</div>' +
+          '<img src="http://127.0.0.1:8800/qr.png?u=' + encodeURIComponent(url) + '" style="width:220px;height:220px;background:#fff;border-radius:10px" />' +
+          '<div style="color:#dff6ff;font:600 13px Microsoft YaHei;word-break:break-all;text-align:center">' + url + '</div>' +
+          '<div style="display:flex;gap:8px;margin-top:6px">' +
+          '<button id="tc-wan-copy" style="background:#1c2740;color:#cfe0ff;border:1px solid #2a3f60;border-radius:8px;padding:8px 14px;cursor:pointer;font:12px Microsoft YaHei">复制链接</button>' +
+          '<button id="tc-wan-back" style="background:#1c2740;color:#cfe0ff;border:1px solid #2a3f60;border-radius:8px;padding:8px 14px;cursor:pointer;font:12px Microsoft YaHei">返回</button>' +
+          '</div>';
+        box.appendChild(ov);
+        document.getElementById('tc-wan-copy').onclick = function () {
+          try { navigator.clipboard.writeText(url); if (window.tcToast) window.tcToast('已复制外网地址'); } catch (e) {}
+        };
+        document.getElementById('tc-wan-back').onclick = function () { ov.remove(); };
+      }
+
+      wan.style.display = 'none'; // tc-wan-hide：外网功能稳定前先隐藏
+      wan.onclick = function () {
+        wan.textContent = '启动中…';
+        fetch('http://127.0.0.1:8799/mobile/tunnel/start', { method: 'POST' })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (j && j.ok && j.url) { wan.textContent = '外网已开'; showWan(j.url); }
+            else { wan.textContent = '外网失败'; }
+          })
+          .catch(function () { wan.textContent = '外网失败'; });
+      };
     }
 
     try { window.__tcOpenMobile = openMobile; } catch (e) {}
@@ -1854,74 +1891,207 @@ window.__ModuleLoader__.load({
 
 
 
-/* TAICORE_MENU_UPDATE：把上游"检查客户端更新/更新源"换成我们的 */
+/* TAICORE_WAN_PIN：外网访问面板显示访问密码 */
 (function () {
   try {
-    if (window.__tcMenuUpdate) return;
-    window.__tcMenuUpdate = true;
+    var iv = setInterval(function () {
+      var ov = document.getElementById('tc-wan-panel');
+      if (!ov || document.getElementById('tc-wan-pin-line')) return;
+      var line = document.createElement('div');
+      line.id = 'tc-wan-pin-line';
+      line.style.cssText = 'color:#ffd479;font:700 15px "Microsoft YaHei",sans-serif;margin-top:2px';
+      line.textContent = '访问密码读取中…';
+      ov.appendChild(line);
+      fetch('http://127.0.0.1:8799/mobile/pin', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (j && j.pin) { line.textContent = ''; }
+          else { line.textContent = '访问密码：未设置（直接进入）'; }
+        })
+        .catch(function () { line.textContent = '访问密码读取失败'; });
+    }, 700);
+  } catch (e) {}
+})();
+/* TAICORE_MOBILE_CSS：手机窄屏适配（隐藏侧栏/右栏，内容全宽） */
+(function () {
+  try {
+    if (document.getElementById('tc-mobile-css')) return;
+    var st = document.createElement('style');
+    st.id = 'tc-mobile-css';
+    st.textContent = [
+      '@media (max-width: 860px) {',
+      '  html, body { overflow-x: hidden !important; }',
+      '  body .pI_x6G_frame { grid-template-columns: minmax(0, 1fr) !important; }',
+      '  body .pI_x6G_frame > *:nth-child(1) { display: none !important; }',
+      '  body .pI_x6G_frame > *:nth-child(3) { display: none !important; }',
+      '  body.dsh-pocket-mobile .pI_x6G_frame > *:nth-child(1) { display: flex !important; position: fixed !important; left: 0; top: 0; bottom: 0; width: 78vw; max-width: 320px; z-index: 2147483000; box-shadow: 0 0 40px rgba(0,0,0,.6); }',
+      '  body [class*="scrim"], body [class*="backdrop"], body [class*="overlay"] { max-width: 100vw !important; }',
+      '  body [data-composer-card] { max-width: 100% !important; margin: 0 !important; }',
+      '  body .bt-bubble, body [data-chat-flow-key] { max-width: 94% !important; }',
+      '  body .dsh-mcp-fab, body [class*="fab"] { display: none !important; }',
+      '  body .pI_x6G_frame > *:nth-child(2) { min-width: 0 !important; }',
+      '}',
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
+})();
 
-    function hideUpstream(root) {
-      var nodes = [...root.querySelectorAll('div,li,button,a')];
-      nodes.forEach(function (el) {
-        var t = (el.textContent || '').trim();
-        if (!t || t.length > 60) return;
-        if (t.indexOf('检查客户端更新') === 0) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
-        if (t.indexOf('更新源') === 0) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
-        if (t.indexOf('自动安装客户端更新') === 0) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
-        if (/^https:\/\/(github|gitee)\.com/i.test(t)) { el.style.display = 'none'; el.setAttribute('data-tc-hidden', '1'); }
-        if (t.indexOf('复制') === 0 && el.parentElement && el.parentElement.textContent.indexOf('http') >= 0) { el.style.display = 'none'; }
+/* TAICORE_MOBILE_CSS2：手机窄屏适配（侧栏抽屉 + 内容全宽） */
+(function () {
+  try {
+    if (document.getElementById('tc-mobile-css2')) return;
+
+    var st = document.createElement('style');
+    st.id = 'tc-mobile-css2';
+    st.textContent = [
+      '@media (max-width: 860px) {',
+      '  html, body { overflow-x: hidden !important; }',
+      '  .pI_x6G_frame { display: flex !important; flex-direction: column !important; position: relative; }',
+      '  .pI_x6G_sidebarCol { position: fixed !important; left: 0; top: 0; bottom: 0; width: 82vw; max-width: 330px; z-index: 2147483002; display: none; background: #0d1522; box-shadow: 0 0 40px rgba(0,0,0,.65); }',
+      '  .pI_x6G_sidebarCol.tc-open { display: flex !important; }',
+      '  .pI_x6G_rightbarCol { display: none !important; }',
+      '  .pI_x6G_centerCol { width: 100% !important; flex: 1 1 auto !important; min-width: 0 !important; }',
+      '  .pI_x6G_bottomRow { width: 100% !important; }',
+      '  .pI_x6G_drawerMask { display: none !important; }',
+      '  .pI_x6G_leadingSeat { display: none !important; }',
+      '  [data-composer-card] { max-width: 100% !important; margin: 0 8px !important; }',
+      '  .bt-bubble, [data-chat-flow-key] { max-width: 94% !important; }',
+      '  .dsh-mcp-fab, [class*="fab"] { display: none !important; }',
+      '}',
+      '#tc-mobile-menu { position: fixed; left: 10px; top: 10px; z-index: 2147483003; width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(120,200,255,.3); background: rgba(13,21,34,.92); color: #dff6ff; font-size: 18px; line-height: 36px; text-align: center; cursor: pointer; display: none; }',
+      '@media (max-width: 860px) { #tc-mobile-menu { display: block; } }',
+      '#tc-mobile-mask { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 2147483001; display: none; }',
+      '#tc-mobile-mask.tc-open { display: block; }',
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+
+    var btn = document.createElement('div');
+    btn.id = 'tc-mobile-menu';
+    btn.textContent = '☰';
+
+    var mask = document.createElement('div');
+    mask.id = 'tc-mobile-mask';
+
+    function sidebar() { return document.querySelector('.pI_x6G_sidebarCol'); }
+    function close() {
+      var s = sidebar();
+      if (s) s.classList.remove('tc-open');
+      mask.classList.remove('tc-open');
+    }
+    btn.onclick = function (e) {
+      e.stopPropagation();
+      var s = sidebar();
+      if (!s) return;
+      var open = s.classList.toggle('tc-open');
+      mask.classList.toggle('tc-open', open);
+    };
+    mask.onclick = close;
+
+    function mount() {
+      if (!document.body.contains(btn)) document.body.appendChild(btn);
+      if (!document.body.contains(mask)) document.body.appendChild(mask);
+    }
+    mount();
+    setInterval(mount, 2000);
+  } catch (e) {}
+})();
+
+
+/* TAICORE_MOBILE_CSS3：强制手机上显示对话列，隐藏右侧栏 */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'tc-mobile-css3';
+    st.textContent = [
+      '@media (max-width: 860px) {',
+      '  html, body { overflow-x: hidden !important; }',
+      '  .pI_x6G_frame { display: flex !important; flex-direction: column !important; }',
+      '  .pI_x6G_sidebarCol { display: none !important; }',
+      '  .pI_x6G_rightbarCol { display: none !important; width: 0 !important; }',
+      '  .pI_x6G_centerCol { display: flex !important; flex: 1 1 auto !important; width: 100% !important; min-width: 0 !important; }',
+      '  .pI_x6G_bottomRow { display: block !important; flex: 0 0 auto !important; width: 100% !important; height: auto !important; }',
+      '  .pI_x6G_drawerMask, .pI_x6G_leadingSeat { display: none !important; }',
+      '  [data-composer-card] { max-width: 100% !important; margin: 0 8px !important; }',
+      '  .bt-bubble, [data-chat-flow-key] { max-width: 94% !important; }',
+      '}',
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
+})();
+
+/* TAICORE_MOBILE_OFF：暂时交给应用原生布局（手机适配另做） */
+(function () {
+  try {
+    function clean() {
+      ['tc-mobile-css','tc-mobile-css2','tc-mobile-css3','tc-mobile-menu','tc-mobile-mask'].forEach(function (id) {
+        var e = document.getElementById(id); if (e) e.remove();
       });
     }
-
-    function addOurItem(root) {
-      if (root.querySelector('#tc-check-update')) return;
-      var btns = [...root.querySelectorAll('div,button')].filter(function (b) {
-        var t = (b.textContent || '').trim();
-        return t === '重新加载' || t.indexOf('关于 为道') === 0 || t.indexOf('关于') === 0;
-      });
-      var anchor = btns[0];
-      var row = document.createElement('div');
-      row.id = 'tc-check-update';
-      row.textContent = '检查更新（为道）';
-      row.style.cssText = 'padding:10px 14px;cursor:pointer;color:#dff6ff;font:600 13px "Microsoft YaHei",sans-serif;border-top:1px solid rgba(120,200,255,.12)';
-      row.onclick = function (e) {
-        e.stopPropagation();
-        row.textContent = '正在检查…';
-        fetch('http://127.0.0.1:8799/update/check', { cache: 'no-store' })
-          .then(function (r) { return r.json(); })
-          .then(function (j) {
-            if (j && j.hasUpdate) {
-              row.textContent = '发现 ' + j.latest.version + '，点击开始更新';
-              row.onclick = function () {
-                row.textContent = '正在下载…';
-                fetch('http://127.0.0.1:8799/update/apply', { method: 'POST' }).catch(function () {});
-              };
-            } else {
-              row.textContent = '已是最新版本（' + (j && j.current ? j.current : '') + '）';
-              if (window.tcToast) window.tcToast('已是最新版本');
-            }
-          })
-          .catch(function () { row.textContent = '检查失败，稍后再试'; });
-      };
-      if (anchor && anchor.parentElement) anchor.parentElement.insertBefore(row, anchor.nextSibling);
-      else root.appendChild(row);
-    }
-
-    function scan() {
-      var menu = [...document.querySelectorAll('div')].filter(function (d) {
-        var t = (d.textContent || '');
-        return t.indexOf('检查客户端更新') >= 0 && t.length < 1200 && d.children.length >= 3;
-      }).pop();
-      if (!menu) return;
-      hideUpstream(menu);
-      addOurItem(menu);
-      try {
-        var chip = [...menu.querySelectorAll('div,span')].filter(function (x) { return /^v\\d+\\.\\d+\\.\\d+$/.test((x.textContent || '').trim()) && x.children.length === 0; })[0];
-        if (chip && window.__wedaoVersion) chip.textContent = 'v' + window.__wedaoVersion;
-      } catch (e) {}
-    }
-    scan();
-    setInterval(scan, 800);
-    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+    clean();
+    setInterval(clean, 1200);
+  } catch (e) {}
+})();
+/* TAICORE_MOBILE_AUTOCLOSE：手机上自动收起右侧栏/侧边栏，保证看到对话 */
+(function () {
+  try {
+    if (innerWidth > 860) return;
+    var n = 0;
+    var iv = setInterval(function () {
+      n++;
+      var rb = document.querySelector('[aria-label="收起右侧边栏"]');
+      if (rb) { try { rb.click(); } catch (e) {} }
+      else {
+        var bar = document.querySelector('.pI_x6G_rightbarCol');
+        if (bar && bar.getBoundingClientRect().width > 20) {
+          var tg = document.querySelector('[aria-label="显示或隐藏右侧栏"]');
+          if (tg) { try { tg.click(); } catch (e) {} }
+        }
+      }
+      var sb = document.querySelector('[aria-label="收起侧边栏"]');
+      if (sb && !document.querySelector('#wedao-wb')) { try { sb.click(); } catch (e) {} }
+      if (n > 70) clearInterval(iv);
+    }, 1200);
+  } catch (e) {}
+})();
+/* TAICORE_MOBILE_AUTOCLOSE2：手机上持续确保右侧栏收起 */
+(function () {
+  try {
+    if (innerWidth > 860) return;
+    setInterval(function () {
+      var bar = document.querySelector('.pI_x6G_rightbarCol');
+      if (!bar) return;
+      if (bar.getBoundingClientRect().width < 30) return;
+      var b = document.querySelector('[aria-label="收起右侧边栏"]');
+      if (b) { try { b.click(); } catch (e) {} return; }
+      var t = document.querySelector('[aria-label="显示或隐藏右侧栏"]');
+      if (t) { try { t.click(); } catch (e) {} }
+    }, 1200);
+  } catch (e) {}
+})();
+/* TAICORE_MOBILE_MASK：手机端隐藏抽屉遮罩，避免主题变暗 */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'tc-mobile-mask';
+    st.textContent = '@media (max-width:860px){.pI_x6G_drawerMask{display:none !important}}';
+    (document.head || document.documentElement).appendChild(st);
+  } catch (e) {}
+})();
+/* TAICORE_MOBILE_CSS5：手机端强制单列（隐藏右栏与其入口网格） */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.id = 'tc-mobile-css5';
+    st.textContent = [
+      '@media (max-width:860px){',
+      '  .pI_x6G_rightbarCol{display:none !important;width:0 !important}',
+      '  .pI_x6G_sidebarCol{display:none !important}',
+      '  .pI_x6G_centerCol{display:flex !important;flex:1 1 auto !important;width:100% !important;min-width:0 !important}',
+      '  .pI_x6G_bottomRow{display:block !important;height:auto !important}',
+      '  .pI_x6G_drawerMask{display:none !important}',
+      '  .geFEbW_guide,.geFEbW_entryCell{display:none !important}',
+      '}',
+    ].join('\n');
+    (document.head || document.documentElement).appendChild(st);
   } catch (e) {}
 })();

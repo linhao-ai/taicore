@@ -161,7 +161,10 @@ h1{font-size:18px;margin:0 0 6px}.s{color:#7c8ba6;font-size:12.5px;margin-bottom
     const host = lanIp();
     try {
       const { toBuffer } = await import('qrcode');
-      const buf = await toBuffer('http://' + host + ':3081', { type: 'png', width: 440, margin: 1 });
+      const qq = new URL(req.url, 'http://127.0.0.1');
+      const defUrl = 'http://' + host + ':3082/';
+      const target = qq.searchParams.get('u') || defUrl;
+      const buf = await toBuffer(target, { type: 'png', width: 440, margin: 1 });
       res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
       return res.end(buf);
     } catch (e) {

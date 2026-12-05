@@ -14,6 +14,59 @@ const PERSIST_SERVICES = new Set(['img','video','team','huoke','account','usage'
 const ROOT = process.env.SM_ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const NODE = process.execPath;
+let mobileTunnel = { proc: null, url: '' };
+
+async function ensureGateway() {
+  const base = 'http://127.0.0.1:8766';
+  for (let i = 0; i < 40; i++) {
+    try {
+      const r = await fetch(base + '/api/status', { signal: AbortSignal.timeout(1500) });
+      const j = await r.json();
+      if (j && j.url) return j;
+      if (j && j.status !== 'starting') {
+        await fetch(base + '/api/start', { method: 'POST', signal: AbortSignal.timeout(5000) }).catch(() => {});
+      }
+    } catch (e) {
+      try {
+        spawn(process.execPath, [path.join(ROOT, 'mobile-gateway', 'server.mjs')], {
+          cwd: path.join(ROOT, 'mobile-gateway'), detached: true, stdio: 'ignore', windowsHide: true,
+        }).unref();
+      } catch (x) {}
+    }
+    await new Promise((r) => setTimeout(r, 700));
+  }
+  return null;
+}
+
+function lanAddress() {
+  try {
+    const nets = os.networkInterfaces();
+    for (const list of Object.values(nets)) {
+      for (const n of list || []) {
+        if (n.family === 'IPv4' && !n.internal && n.address.startsWith('192.168.')) return n.address;
+      }
+    }
+  } catch (e) {}
+  return '127.0.0.1';
+}
+
+function pocketToken() {
+  try {
+    const dir = path.join(os.homedir(), '.dsh', 'dsh-pocket');
+    const p1 = path.join(dir, 'token');
+    if (fs.existsSync(p1)) return fs.readFileSync(p1, 'utf8').trim();
+    const p = path.join(dir, 'token-lan');
+    return fs.readFileSync(p, 'utf8').trim();
+  } catch (e) { return ''; }
+}
+let mobileToken = '';
+function publicUrl(url) {
+  return url + '/';
+}
+function withToken(url) {
+  const t = pocketToken();
+  return t ? (url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(t)) : url;
+}
 
 const SERVICES = {
   img: { port: 8793, dir: 'img-studio', entry: 'server.mjs' },
@@ -176,6 +229,62 @@ const server = http.createServer(async (req, res) => {
       }
     })();
     return;
+  }
+
+  // MOBILE_TUNNEL：跨网络手机访问（cloudflared 快速隧道）
+  if (u.pathname === '/mobile/tunnel/status') {
+    return send(res, 200, { ok: true, url: mobileTunnel.url || '', full: mobileTunnel.url ? publicUrl(mobileTunnel.url) : '', running: !!mobileTunnel.proc });
+  }
+  if (u.pathname === '/mobile/tunnel/stop' && req.method === 'POST') {
+    try { if (mobileTunnel.proc) mobileTunnel.proc.kill(); } catch (e) {}
+    mobileTunnel = { proc: null, url: '' };
+    return send(res, 200, { ok: true });
+  }
+  if (u.pathname === '/mobile/tunnel/start' && req.method === 'POST') {
+    if (mobileTunnel.url && mobileTunnel.proc) return send(res, 200, { ok: true, url: mobileTunnel.url, full: publicUrl(mobileTunnel.url) });
+    const proxyFile = path.join(ROOT, 'tools', 'pocket-proxy.mjs');
+    if (fs.existsSync(proxyFile)) {
+      try {
+        const probe = await fetch('http://127.0.0.1:3082/', { signal: AbortSignal.timeout(800) });
+      } catch (e) {
+        try { spawn(process.execPath, [proxyFile], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (x) {}
+        await new Promise((r) => setTimeout(r, 1200));
+      }
+    }
+    const gw = await ensureGateway();
+    const gwToken = gw && gw.url ? (/([?&])token=([^&]+)/.exec(gw.url) || [])[2] : '';
+    const lanIp = lanAddress();
+    if (gw) mobileToken = gwToken;
+    const tp = path.join(ROOT, 'tools', 'dsh-token-proxy.mjs');
+    if (fs.existsSync(tp)) {
+      try { await fetch('http://127.0.0.1:3082/', { signal: AbortSignal.timeout(800) }); }
+      catch (e) { try { spawn(process.execPath, [tp], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (x) {} await new Promise((r) => setTimeout(r, 1500)); }
+    }
+    const cf = path.join(ROOT, 'tools', 'cloudflared.exe');
+    if (!fs.existsSync(cf)) return send(res, 500, { ok: false, reason: 'cloudflared missing' });
+    try {
+      const child = spawn(cf, ['tunnel', '--url', 'http://127.0.0.1:3082', '--no-autoupdate'], { windowsHide: true });
+      mobileTunnel = { proc: child, url: '' };
+      let buf = '';
+      child.stderr.on('data', (d) => {
+        buf += d.toString();
+        const m = buf.match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/);
+        if (m && !mobileTunnel.url) mobileTunnel.url = m[0];
+        if (buf.length > 200000) buf = buf.slice(-40000);
+      });
+      child.on('exit', () => { mobileTunnel = { proc: null, url: '' }; });
+      for (let i = 0; i < 100; i++) {
+        if (mobileTunnel.url) return send(res, 200, { ok: true, url: mobileTunnel.url, full: publicUrl(mobileTunnel.url) });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      return send(res, 500, { ok: false, reason: 'tunnel timeout' });
+    } catch (e) {
+      return send(res, 500, { ok: false, reason: e.message });
+    }
+  }
+
+  if (u.pathname === '/mobile/pin') {
+    return send(res, 200, { ok: true, pin: pocketToken() });
   }
 
   if (u.pathname === '/stop') {

@@ -175,6 +175,20 @@ jobs:
               Write-Host "[bundle] $svc ready"
             }
           }
+      - name: Bundle mobile bridge + cloudflared
+        shell: pwsh
+        run: |
+          $pp = 'upstream/dsh-tauri/pp'
+          if (-not (Test-Path $pp)) { throw "payload dir not found: $pp" }
+          $dst = Join-Path $pp 'tools'
+          New-Item -ItemType Directory -Force -Path $dst | Out-Null
+          if (Test-Path 'branding-repo/tools') { Copy-Item -Recurse -Force 'branding-repo/tools/*' $dst }
+          $cf = Join-Path $dst 'cloudflared.exe'
+          if (-not (Test-Path $cf)) {
+            Invoke-WebRequest -Uri 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe' -OutFile $cf
+          }
+          Write-Host '[bundle] mobile bridge + cloudflared ready'
+
       - name: Write version.json (for self-update)
         shell: pwsh
         working-directory: upstream/dsh-tauri
