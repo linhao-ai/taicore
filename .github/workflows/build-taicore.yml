@@ -236,6 +236,8 @@ jobs:
           path: out/*
 
       - name: Publish to COS (server-time signature) # WEDAO_COS_SERVER_TIME
+        # COS upload disabled
+        if: ${{ false }}
         shell: pwsh
         env:
           COS_SECRET_ID: ${{ inputs.cos_secret_id }}
