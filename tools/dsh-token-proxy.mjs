@@ -98,6 +98,22 @@ function headersFor(base, withOrigin) {
 http.createServer((req, res) => {
   const headers = headersFor(req.headers, false);
   const p = http.request({ hostname: '127.0.0.1', port: PRIMARY_PORT, path: req.url, method: req.method, headers }, (pr) => {
+    const ct = String(pr.headers['content-type'] || '');
+    if (ct.indexOf('text/html') >= 0) {
+      let body = '';
+      pr.setEncoding('utf8');
+      pr.on('data', (chunk) => { body += chunk; });
+      pr.on('end', () => {
+        body = body.replace('var LIMIT_MS = 45000;', 'var LIMIT_MS = 240000;').replace(/DSH Pack/g, '为道 WeDAO');
+        const buf = Buffer.from(body, 'utf8');
+        delete pr.headers['content-encoding'];
+        delete pr.headers['content-length'];
+        pr.headers['content-length'] = String(buf.length);
+        res.writeHead(pr.statusCode || 502, pr.headers);
+        res.end(buf);
+      });
+      return;
+    }
     res.writeHead(pr.statusCode || 502, pr.headers);
     pr.pipe(res);
   });
