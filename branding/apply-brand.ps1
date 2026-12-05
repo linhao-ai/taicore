@@ -329,3 +329,41 @@ if (Test-Path $ob) {
     Write-Host '[warn] voice bundle template pattern not found'
   }
 }
+
+
+# WEDAO_WEB_BRAND：前端标题 / manifest / 图标 / 启动文案
+$dist = Join-Path $Upstream 'dsh-desktop/node_modules/@deepseek-ai/dsh-web-frontend/dist'
+if (Test-Path $dist) {
+  $iconsSrc = Join-Path $Branding 'assets/web-icons'
+  if (Test-Path $iconsSrc) {
+    Copy-Item (Join-Path $iconsSrc '*') $dist -Force
+    Write-Host '[ok] web icons copied'
+  }
+  $idx = Join-Path $dist 'index.html'
+  if (Test-Path $idx) {
+    $c = [System.IO.File]::ReadAllText($idx)
+    $c = $c.Replace('<title>DeepSeek Harness</title>', '<title>为道 WeDAO</title>')
+    $c = $c.Replace('content="DSH"', 'content="为道"')
+    $c = $c.Replace('name="theme-color" content="#ffffff"', 'name="theme-color" content="#05070D"')
+    [System.IO.File]::WriteAllText($idx, $c, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host '[ok] web index branded'
+  }
+  $mani = Join-Path $dist 'manifest.webmanifest'
+  if (Test-Path $mani) {
+    $m = [System.IO.File]::ReadAllText($mani)
+    $m = $m.Replace('"name": "DeepSeek Harness"', '"name": "为道 WeDAO"')
+    $m = $m.Replace('"short_name": "DSH"', '"short_name": "为道"')
+    $m = $m.Replace('"background_color": "#ffffff"', '"background_color": "#05070D"')
+    $m = $m.Replace('"theme_color": "#ffffff"', '"theme_color": "#05070D"')
+    [System.IO.File]::WriteAllText($mani, $m, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host '[ok] web manifest branded'
+  }
+  Get-ChildItem $dist -Recurse -File -Filter 'index-*.js' | ForEach-Object {
+    $js = [System.IO.File]::ReadAllText($_.FullName)
+    if ($js.Contains('HARNESS')) {
+      $js = $js.Replace('HARNESS', '为道 WeDAO')
+      [System.IO.File]::WriteAllText($_.FullName, $js, (New-Object System.Text.UTF8Encoding($false)))
+      Write-Host ('[ok] splash brand -> ' + $_.Name)
+    }
+  }
+}

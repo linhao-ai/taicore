@@ -872,57 +872,7 @@ window.__ModuleLoader__.load({
 
 
 
-/* TAICORE_UI_TWEAKS2：恢复"连接手机" + 收起右侧面板 + 消除黑块 */
-(function () {
-  try {
-    if (window.__tcUiTweaks2) return;
-    window.__tcUiTweaks2 = true;
 
-    var st = document.getElementById('tc-ui-style2');
-    if (!st) {
-      st = document.createElement('style');
-      st.id = 'tc-ui-style2';
-      st.textContent = [
-        '.dshRemoteSidebarEntry{background:transparent !important;border:0 !important}',
-        '.dshRemoteSidebarEntry .wedao-dev-hidden{display:flex !important;visibility:visible !important;opacity:1 !important}',
-        '.wedao-dev-hidden{display:flex !important;visibility:visible !important;opacity:1 !important}'
-      ].join('\n');
-      (document.head || document.documentElement).appendChild(st);
-    }
-
-    function showRemote() {
-      document.querySelectorAll('.wedao-dev-hidden').forEach(function (el) {
-        el.classList.remove('wedao-dev-hidden');
-      });
-      document.querySelectorAll('.dshRemoteSidebarEntry').forEach(function (el) {
-        el.style.background = 'transparent';
-        el.style.border = '0';
-      });
-    }
-
-    var collapsed = false;
-    function collapseRight() {
-      if (collapsed) return;
-      var all = document.querySelectorAll('button');
-      for (var i = 0; i < all.length; i++) {
-        var a = all[i].getAttribute('aria-label') || '';
-        if (a === '收起右侧边栏') {
-          collapsed = true;
-          try { all[i].click(); } catch (e) {}
-          break;
-        }
-      }
-    }
-
-    function tick() {
-      showRemote();
-      collapseRight();
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tick); else tick();
-    [1200, 2500, 4000, 6000].forEach(function (ms) { setTimeout(tick, ms); });
-    setInterval(showRemote, 2500);
-  } catch (e) {}
-})();
 
 /* TAICORE_AVATAR_SAFE：鲸鱼 + 星形头像统一换成 ∞（只替换 svg，不动布局） */
 (function () {
@@ -1010,45 +960,9 @@ window.__ModuleLoader__.load({
   } catch (e) {}
 })();
 
-/* TAICORE_RIGHT_PANEL2：启动后收起右侧空面板（用户点击后 90 秒内不自动收） */
-(function () {
-  try {
-    if (window.__tcRightPanel2) return;
-    window.__tcRightPanel2 = true;
-    var lastUser = 0;
-    document.addEventListener('pointerdown', function () { lastUser = Date.now(); }, true);
-    function tick() {
-      if (Date.now() - lastUser < 90000) return;
-      var all = document.querySelectorAll('button');
-      for (var i = 0; i < all.length; i++) {
-        if ((all[i].getAttribute('aria-label') || '') === '收起右侧边栏') {
-          try { all[i].click(); } catch (e) {}
-          return;
-        }
-      }
-    }
-    [1200, 2500, 4000, 6000, 9000].forEach(function (ms) { setTimeout(tick, ms); });
-    var n = 0;
-    var iv = setInterval(function () {
-      if (++n > 10) { clearInterval(iv); return; }
-      tick();
-    }, 3000);
-  } catch (e) {}
-})();
 
-/* TAICORE_HIDE_RIGHT_COL：默认收起右侧面板列（保留左侧对话全宽） */
-(function () {
-  try {
-    if (document.getElementById('tc-hide-right-col')) return;
-    var st = document.createElement('style');
-    st.id = 'tc-hide-right-col';
-    st.textContent = [
-      'body[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) 0px !important}',
-      'body[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:none !important}'
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(st);
-  } catch (e) {}
-})();
+
+
 /* TAICORE_RENAME_REMOTE：把 Remote 改名为「连接手机」 */
 (function () {
   try {
@@ -1857,37 +1771,7 @@ window.__ModuleLoader__.load({
 })();
 
 
-/* TAICORE_RIGHT_COL_AUTO：默认收起右侧栏；有图片/视频/网页预览时展开 */
-(function () {
-  try {
-    if (window.__tcRightAuto2) return;
-    window.__tcRightAuto2 = true;
 
-    var st = document.createElement('style');
-    st.id = 'tc-right-auto2-style';
-    st.textContent = [
-      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) clamp(300px,34vw,540px) !important}',
-      'body.wedao-right-open[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:block !important}',
-      'body:not(.wedao-right-open)[data-dsh-pocket-layout="desktop"] .pI_x6G_frame{grid-template-columns:280px minmax(0,1fr) 0px !important}',
-      'body:not(.wedao-right-open)[data-dsh-pocket-layout="desktop"] .pI_x6G_frame > *:nth-child(3){display:none !important}'
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(st);
-
-    function scan() {
-      var frame = document.querySelector('.pI_x6G_frame');
-      if (!frame) return;
-      var col = frame.children[2];
-      var has = false;
-      if (col) {
-        has = !!col.querySelector('img,canvas,video,iframe');
-      }
-      document.body.classList.toggle('wedao-right-open', has);
-    }
-    scan();
-    setInterval(scan, 600);
-    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
-  } catch (e) {}
-})();
 
 
 
@@ -1912,186 +1796,57 @@ window.__ModuleLoader__.load({
     }, 700);
   } catch (e) {}
 })();
-/* TAICORE_MOBILE_CSS：手机窄屏适配（隐藏侧栏/右栏，内容全宽） */
+
+
+
+
+
+
+
+
+
+
+
+
+/* TAICORE_MOBILE_V2：手机单列 + 抽屉式侧栏（唯一移动端逻辑，无循环） */
 (function () {
   try {
-    if (document.getElementById('tc-mobile-css')) return;
     var st = document.createElement('style');
-    st.id = 'tc-mobile-css';
+    st.id = 'tc-mobile-v2-style';
     st.textContent = [
       '@media (max-width: 860px) {',
-      '  html, body { overflow-x: hidden !important; }',
-      '  body .pI_x6G_frame { grid-template-columns: minmax(0, 1fr) !important; }',
-      '  body .pI_x6G_frame > *:nth-child(1) { display: none !important; }',
-      '  body .pI_x6G_frame > *:nth-child(3) { display: none !important; }',
-      '  body.dsh-pocket-mobile .pI_x6G_frame > *:nth-child(1) { display: flex !important; position: fixed !important; left: 0; top: 0; bottom: 0; width: 78vw; max-width: 320px; z-index: 2147483000; box-shadow: 0 0 40px rgba(0,0,0,.6); }',
-      '  body [class*="scrim"], body [class*="backdrop"], body [class*="overlay"] { max-width: 100vw !important; }',
-      '  body [data-composer-card] { max-width: 100% !important; margin: 0 !important; }',
-      '  body .bt-bubble, body [data-chat-flow-key] { max-width: 94% !important; }',
-      '  body .dsh-mcp-fab, body [class*="fab"] { display: none !important; }',
-      '  body .pI_x6G_frame > *:nth-child(2) { min-width: 0 !important; }',
-      '}',
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(st);
-  } catch (e) {}
-})();
-
-/* TAICORE_MOBILE_CSS2：手机窄屏适配（侧栏抽屉 + 内容全宽） */
-(function () {
-  try {
-    if (document.getElementById('tc-mobile-css2')) return;
-
-    var st = document.createElement('style');
-    st.id = 'tc-mobile-css2';
-    st.textContent = [
-      '@media (max-width: 860px) {',
-      '  html, body { overflow-x: hidden !important; }',
-      '  .pI_x6G_frame { display: flex !important; flex-direction: column !important; position: relative; }',
-      '  .pI_x6G_sidebarCol { position: fixed !important; left: 0; top: 0; bottom: 0; width: 82vw; max-width: 330px; z-index: 2147483002; display: none; background: #0d1522; box-shadow: 0 0 40px rgba(0,0,0,.65); }',
-      '  .pI_x6G_sidebarCol.tc-open { display: flex !important; }',
+      '  .pI_x6G_sidebarCol { display: none !important; }',
       '  .pI_x6G_rightbarCol { display: none !important; }',
-      '  .pI_x6G_centerCol { width: 100% !important; flex: 1 1 auto !important; min-width: 0 !important; }',
-      '  .pI_x6G_bottomRow { width: 100% !important; }',
+      '  .pI_x6G_centerCol { display: flex !important; width: 100% !important; flex: 1 1 auto !important; min-width: 0 !important; }',
+      '  .pI_x6G_bottomRow { display: block !important; height: auto !important; }',
       '  .pI_x6G_drawerMask { display: none !important; }',
-      '  .pI_x6G_leadingSeat { display: none !important; }',
-      '  [data-composer-card] { max-width: 100% !important; margin: 0 8px !important; }',
-      '  .bt-bubble, [data-chat-flow-key] { max-width: 94% !important; }',
-      '  .dsh-mcp-fab, [class*="fab"] { display: none !important; }',
+      '  body.tc-drawer-open .pI_x6G_sidebarCol { display: flex !important; position: fixed !important; left: 0; top: 0; bottom: 0; width: 82vw; max-width: 330px; z-index: 2147483000; background: #0d1522; box-shadow: 0 0 40px rgba(0,0,0,.65); }',
+      '  #tc-drawer-btn { display: flex; }',
       '}',
-      '#tc-mobile-menu { position: fixed; left: 10px; top: 10px; z-index: 2147483003; width: 36px; height: 36px; border-radius: 10px; border: 1px solid rgba(120,200,255,.3); background: rgba(13,21,34,.92); color: #dff6ff; font-size: 18px; line-height: 36px; text-align: center; cursor: pointer; display: none; }',
-      '@media (max-width: 860px) { #tc-mobile-menu { display: block; } }',
-      '#tc-mobile-mask { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 2147483001; display: none; }',
-      '#tc-mobile-mask.tc-open { display: block; }',
+      '#tc-drawer-btn { position: fixed; left: 10px; top: 8px; z-index: 2147483002; width: 34px; height: 34px; border-radius: 10px; border: 1px solid rgba(120,200,255,.28); background: rgba(13,21,34,.92); color: #dff6ff; font-size: 16px; align-items: center; justify-content: center; cursor: pointer; display: none; }',
+      '#tc-drawer-mask { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 2147482999; display: none; }',
+      'body.tc-drawer-open #tc-drawer-mask { display: block; }',
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
 
     var btn = document.createElement('div');
-    btn.id = 'tc-mobile-menu';
+    btn.id = 'tc-drawer-btn';
     btn.textContent = '☰';
-
     var mask = document.createElement('div');
-    mask.id = 'tc-mobile-mask';
+    mask.id = 'tc-drawer-mask';
 
-    function sidebar() { return document.querySelector('.pI_x6G_sidebarCol'); }
-    function close() {
-      var s = sidebar();
-      if (s) s.classList.remove('tc-open');
-      mask.classList.remove('tc-open');
-    }
-    btn.onclick = function (e) {
+    function closeDrawer() { document.body.classList.remove('tc-drawer-open'); }
+    btn.addEventListener('click', function (e) {
       e.stopPropagation();
-      var s = sidebar();
-      if (!s) return;
-      var open = s.classList.toggle('tc-open');
-      mask.classList.toggle('tc-open', open);
-    };
-    mask.onclick = close;
+      document.body.classList.toggle('tc-drawer-open');
+    });
+    mask.addEventListener('click', closeDrawer);
 
     function mount() {
       if (!document.body.contains(btn)) document.body.appendChild(btn);
       if (!document.body.contains(mask)) document.body.appendChild(mask);
     }
     mount();
-    setInterval(mount, 2000);
-  } catch (e) {}
-})();
-
-
-/* TAICORE_MOBILE_CSS3：强制手机上显示对话列，隐藏右侧栏 */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.id = 'tc-mobile-css3';
-    st.textContent = [
-      '@media (max-width: 860px) {',
-      '  html, body { overflow-x: hidden !important; }',
-      '  .pI_x6G_frame { display: flex !important; flex-direction: column !important; }',
-      '  .pI_x6G_sidebarCol { display: none !important; }',
-      '  .pI_x6G_rightbarCol { display: none !important; width: 0 !important; }',
-      '  .pI_x6G_centerCol { display: flex !important; flex: 1 1 auto !important; width: 100% !important; min-width: 0 !important; }',
-      '  .pI_x6G_bottomRow { display: block !important; flex: 0 0 auto !important; width: 100% !important; height: auto !important; }',
-      '  .pI_x6G_drawerMask, .pI_x6G_leadingSeat { display: none !important; }',
-      '  [data-composer-card] { max-width: 100% !important; margin: 0 8px !important; }',
-      '  .bt-bubble, [data-chat-flow-key] { max-width: 94% !important; }',
-      '}',
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(st);
-  } catch (e) {}
-})();
-
-/* TAICORE_MOBILE_OFF：暂时交给应用原生布局（手机适配另做） */
-(function () {
-  try {
-    function clean() {
-      ['tc-mobile-css','tc-mobile-css2','tc-mobile-css3','tc-mobile-menu','tc-mobile-mask'].forEach(function (id) {
-        var e = document.getElementById(id); if (e) e.remove();
-      });
-    }
-    clean();
-    setInterval(clean, 1200);
-  } catch (e) {}
-})();
-/* TAICORE_MOBILE_AUTOCLOSE：手机上自动收起右侧栏/侧边栏，保证看到对话 */
-(function () {
-  try {
-    if (innerWidth > 860) return;
-    var n = 0;
-    var iv = setInterval(function () {
-      n++;
-      var rb = document.querySelector('[aria-label="收起右侧边栏"]');
-      if (rb) { try { rb.click(); } catch (e) {} }
-      else {
-        var bar = document.querySelector('.pI_x6G_rightbarCol');
-        if (bar && bar.getBoundingClientRect().width > 20) {
-          var tg = document.querySelector('[aria-label="显示或隐藏右侧栏"]');
-          if (tg) { try { tg.click(); } catch (e) {} }
-        }
-      }
-      var sb = document.querySelector('[aria-label="收起侧边栏"]');
-      if (sb && !document.querySelector('#wedao-wb')) { try { sb.click(); } catch (e) {} }
-      if (n > 70) clearInterval(iv);
-    }, 1200);
-  } catch (e) {}
-})();
-/* TAICORE_MOBILE_AUTOCLOSE2：手机上持续确保右侧栏收起 */
-(function () {
-  try {
-    if (innerWidth > 860) return;
-    setInterval(function () {
-      var bar = document.querySelector('.pI_x6G_rightbarCol');
-      if (!bar) return;
-      if (bar.getBoundingClientRect().width < 30) return;
-      var b = document.querySelector('[aria-label="收起右侧边栏"]');
-      if (b) { try { b.click(); } catch (e) {} return; }
-      var t = document.querySelector('[aria-label="显示或隐藏右侧栏"]');
-      if (t) { try { t.click(); } catch (e) {} }
-    }, 1200);
-  } catch (e) {}
-})();
-/* TAICORE_MOBILE_MASK：手机端隐藏抽屉遮罩，避免主题变暗 */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.id = 'tc-mobile-mask';
-    st.textContent = '@media (max-width:860px){.pI_x6G_drawerMask{display:none !important}}';
-    (document.head || document.documentElement).appendChild(st);
-  } catch (e) {}
-})();
-/* TAICORE_MOBILE_CSS5：手机端强制单列（隐藏右栏与其入口网格） */
-(function () {
-  try {
-    var st = document.createElement('style');
-    st.id = 'tc-mobile-css5';
-    st.textContent = [
-      '@media (max-width:860px){',
-      '  .pI_x6G_rightbarCol{display:none !important;width:0 !important}',
-      '  .pI_x6G_sidebarCol{display:none !important}',
-      '  .pI_x6G_centerCol{display:flex !important;flex:1 1 auto !important;width:100% !important;min-width:0 !important}',
-      '  .pI_x6G_bottomRow{display:block !important;height:auto !important}',
-      '  .pI_x6G_drawerMask{display:none !important}',
-      '  .geFEbW_guide,.geFEbW_entryCell{display:none !important}',
-      '}',
-    ].join('\n');
-    (document.head || document.documentElement).appendChild(st);
+    setInterval(mount, 3000);
   } catch (e) {}
 })();

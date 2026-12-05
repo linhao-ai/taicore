@@ -151,7 +151,7 @@ h1{font-size:18px;margin:0 0 6px}.s{color:#7c8ba6;font-size:12.5px;margin-bottom
 </style></head><body><div class="card">
 <h1>为道 WeDAO · 手机访问</h1><div class="s">用手机相机扫码，或直接输入下面的地址</div>
 <img src="/qr.png" alt="QR" onerror="this.style.display='none'">
-<div class="url">http://${host}:3081</div>
+<div class="url">http://${host}:3082</div>
 <div class="tip">手机与电脑需在同一 WiFi。<br>扫码后会自动跳转品牌页，可查看账号额度与功能。</div>
 </div></body></html>`;
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
