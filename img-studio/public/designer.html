@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>为道 WeDAO · 主图设计器</title>
+<style>
+  :root{--bg:#070b12;--line:#1c2740;--text:#e9f1ff;--muted:#8ba0bf}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 620px at 18% -12%,#12213a 0%,#070b12 58%);color:var(--text);font-family:system-ui,"Microsoft YaHei",sans-serif}
+  .wrap{max-width:1500px;margin:0 auto;padding:16px}
+  h1{font-size:18px;margin:0 0 10px}
+  .layout{display:grid;grid-template-columns:1fr 380px;gap:14px;align-items:start}
+  @media(max-width:1100px){.layout{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,#0f1523,#0b111c);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}
+  .stage{background:#0a1220;border-radius:12px;overflow:auto;max-height:78vh}
+  canvas{display:block;margin:0 auto;background:#111}
+  .muted{color:var(--muted);font-size:12px}
+  input,select,textarea,button{font-family:inherit}
+  input[type=text],textarea,select{width:100%;background:#0a1220;border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 8px;font-size:12px}
+  button{cursor:pointer;border-radius:9px;border:1px solid var(--line);background:#0c1422;color:#b9cbe6;padding:7px 11px;font-size:12.5px}
+  button.primary{background:linear-gradient(135deg,#22d3ee,#6366f1);color:#04121a;border:0;font-weight:800}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+  .layer{border:1px solid var(--line);border-radius:10px;padding:8px;margin-bottom:8px;background:#0b111c}
+  .layer.on{border-color:#22d3ee}
+  .layer .hd{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:12px;color:#9fb6d6}
+  .mini{display:flex;gap:4px;flex-wrap:wrap}
+  .mini select,.mini input[type=color]{width:auto;flex:1;min-width:54px}
+  input[type=color]{height:28px;padding:1px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="title">主图设计器</h1>
+  <div class="layout">
+    <div class="card">
+      <div class="row">
+        <button id="pick">① 换一张图</button>
+        <button id="export" class="primary">优化 / 导出 PNG</button>
+        <button id="applyAll" title="把当前图层的字体/字号/颜色/描边/倾斜应用到所有图层">全局应用当前样式</button>
+        <span class="muted" id="hint">在画布上按住文字拖动</span>
+      </div>
+      <div class="stage"><canvas id="cv" width="1080" height="1080"></canvas></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between"><b style="font-size:13px">文字图层</b><button id="addText">+ 添加文字</button></div>
+        <div id="layers"></div>
+      </div>
+      <div class="card">
+        <div class="muted">· 拖动文字移动位置 ｜ × 删除图层<br>· 导出：主图 1080×1080，详情长图 750×2400</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const QS = new URLSearchParams(location.search);
+const MODE = QS.get('mode') || sessionStorage.getItem('designer_mode') || 'main';
+const cv = $('cv');
+const ctx = cv.getContext('2d');
+
+let imgs = [];
+try {
+  const byQuery = QS.get('imgs');
+  if (byQuery) imgs = byQuery.split(',').map(decodeURIComponent).filter(Boolean);
+  else {
+    const saved = sessionStorage.getItem('designer_imgs');
+    if (saved) imgs = JSON.parse(saved);
+  }
+} catch (e) { imgs = []; }
+
+let texts = {};
+try { texts = JSON.parse(sessionStorage.getItem('designer_texts') || '{}'); } catch (e) { texts = {}; }
+
+const isDetail = MODE === 'detail';
+let AUTO_TALL = false; // AUTO_FIT_CANVAS
+if (isDetail) { cv.width = 750; cv.height = 2400; $('title').textContent = '详情长图设计器 · 750×2400'; }
+
+const loaded = [];
+let baseReady = false;
+
+function loadImg(src) {
+  return new Promise((res) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+}
+
+function cover(g, im, x, y, w, h) {
+  const r = Math.max(w / im.width, h / im.height);
+  const dw = im.width * r, dh = im.height * r;
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.drawImage(im, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  g.restore();
+}
+
+let layers = [];
+let active = -1;
+
+function draw() {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (isDetail) {
+    ctx.fillStyle = '#f6f4f0'; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (loaded[0]) cover(ctx, loaded[0], 0, 0, 750, 860);
+    if (loaded[1]) cover(ctx, loaded[1], 0, 900, 750, 900);
+  } else if (AUTO_TALL && loaded[0]) {
+    ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(loaded[0], 0, 0, cv.width, cv.height);
+  } else {
+    ctx.fillStyle = '#0e1626'; ctx.fillRect(0, 0, cv.width, cv.height);
+    if (loaded[0]) cover(ctx, loaded[0], 0, 0, cv.width, cv.height);
+  }
+  layers.forEach((L) => drawLayer(L));
+  if (active >= 0 && layers[active]) {
+    const L = layers[active];
+    ctx.save(); ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3; ctx.setLineDash([10, 8]);
+    ctx.strokeRect(L.x - 8, L.y - 8, (L._w || 200) + 16, (L._h || 60) + 16); ctx.restore();
+  }
+}
+
+function drawLayer(L) {
+  const fs = L.size, lines = (L.text || '').split('\n');
+  const lh = fs * 1.3;
+  ctx.save();
+  ctx.translate(L.x, L.y);
+  ctx.rotate((L.rot * Math.PI) / 180);
+  ctx.font = '900 ' + fs + 'px ' + L.font;
+  ctx.textBaseline = 'top';
+  const wMax = Math.max(1, ...lines.map((t) => ctx.measureText(t).width));
+  const hAll = lines.length * lh;
+  if (L.bg) {
+    ctx.fillStyle = L.bgColor;
+    const pad = fs * 0.22;
+    const x0 = -pad, y0 = -pad, w0 = wMax + pad * 2, h0 = hAll + pad * 1.2;
+    const rad = Math.min(fs * 0.3, h0 / 2, w0 / 2);
+    ctx.beginPath();
+    ctx.moveTo(x0 + rad, y0);
+    ctx.arcTo(x0 + w0, y0, x0 + w0, y0 + h0, rad);
+    ctx.arcTo(x0 + w0, y0 + h0, x0, y0 + h0, rad);
+    ctx.arcTo(x0, y0 + h0, x0, y0, rad);
+    ctx.arcTo(x0, y0, x0 + w0, y0, rad);
+    ctx.fill();
+  }
+  lines.forEach((t, k) => {
+    const y = k * lh;
+    if (L.stroke > 0) { ctx.lineWidth = L.stroke; ctx.strokeStyle = L.strokeColor; ctx.lineJoin = 'round'; ctx.strokeText(t, 0, y); }
+    if (L.grad) {
+      const g = ctx.createLinearGradient(0, y, wMax, y + fs);
+      g.addColorStop(0, L.color); g.addColorStop(1, L.color2 || '#FFD75E');
+      ctx.fillStyle = g;
+    } else ctx.fillStyle = L.color;
+    ctx.fillText(t, 0, y);
+  });
+  ctx.restore();
+  L._w = wMax; L._h = hAll;
+}
+
+function newLayer(text, x, y, size, color) {
+  return { text: text || '输入文字', font: 'Microsoft YaHei', size: size || (isDetail ? 64 : 96), color: color || '#ffffff', color2: '#FFD75E', stroke: 0, strokeColor: '#000000', rot: 0, bg: false, bgColor: 'rgba(0,0,0,.45)', grad: false, x: x || 80, y: y || (isDetail ? 200 : 720) };
+}
+
+function renderLayers() {
+  const box = $('layers'); box.innerHTML = '';
+  layers.forEach((L, i) => {
+    const d = document.createElement('div');
+    d.className = 'layer' + (i === active ? ' on' : '');
+    d.innerHTML = '<div class="hd"><span>图层 ' + (i + 1) + '</span><button data-del="' + i + '" style="padding:1px 7px">×</button></div>'
+      + '<textarea data-k="text" rows="2" style="margin-bottom:6px">' + (L.text || '') + '</textarea>'
+      + '<div class="mini">'
+      + '<select data-k="font"><option>Microsoft YaHei</option><option>SimSun</option><option>SimHei</option><option>KaiTi</option><option>Impact</option></select>'
+      + '<input type="color" data-k="color" value="' + L.color + '">'
+      + '<select data-k="size"><option value="48">小</option><option value="72">中</option><option value="96">大</option><option value="132">特大</option></select>'
+      + '<select data-k="stroke"><option value="0">无描边</option><option value="4">细</option><option value="8">粗</option></select>'
+      + '<input type="color" data-k="strokeColor" value="' + L.strokeColor + '">'
+      + '<select data-k="rot"><option value="0">水平</option><option value="-8">斜左</option><option value="8">斜右</option></select>'
+      + '<label class="muted" style="display:flex;align-items:center;gap:3px"><input type="checkbox" data-k="bg"' + (L.bg ? ' checked' : '') + '>底色</label>'
+      + '<input type="color" data-k="bgColor" value="#000000">'
+      + '<label class="muted" style="display:flex;align-items:center;gap:3px"><input type="checkbox" data-k="grad"' + (L.grad ? ' checked' : '') + '>渐变</label>'
+      + '</div>';
+    d.querySelectorAll('[data-k]').forEach((el) => {
+      const k = el.dataset.k;
+      if (el.tagName === 'SELECT') el.value = String(L[k]);
+      if (el.type === 'checkbox') el.checked = !!L[k];
+      const handler = () => {
+        if (el.type === 'checkbox') L[k] = el.checked;
+        else if (['size', 'stroke', 'rot'].includes(k)) L[k] = parseFloat(el.value);
+        else L[k] = el.value;
+        active = i; draw();
+      };
+      el.oninput = handler; el.onchange = handler;
+      el.onfocus = () => { if (active !== i) { active = i; Array.from(box.children).forEach((el2, k2) => el2.classList.toggle('on', k2 === i)); draw(); } };
+    });
+    d.querySelector('[data-del]').onclick = (ev) => { ev.stopPropagation(); layers.splice(i, 1); active = -1; renderLayers(); draw(); };
+    d.onclick = (ev) => { // NO_RERENDER_ON_CLICK
+      if (ev.target.tagName === 'TEXTAREA' || ev.target.tagName === 'SELECT' || ev.target.tagName === 'INPUT' || ev.target.tagName === 'OPTION') return;
+      active = i;
+      Array.from(box.children).forEach((el, k) => el.classList.toggle('on', k === i));
+      draw();
+    };
+    box.appendChild(d);
+  });
+}
+
+$('addText').onclick = () => { layers.push(newLayer('新文字', 80, isDetail ? 400 : 400)); active = layers.length - 1; renderLayers(); draw(); };
+$('export').onclick = () => { // EXPORT_V2
+  try {
+    const mark = active; active = -1; draw();
+    cv.toBlob((blob) => {
+      if (!blob) { alert('导出失败：画布为空'); active = mark; draw(); return; }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.download = (isDetail ? '详情长图-' : '主图-') + new Date().toISOString().slice(0, 19).replace(/[:T]/g, '') + '.png';
+      a.href = url;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 4000);
+      $('hint').textContent = '✅ 已导出 ' + cv.width + '×' + cv.height + ' PNG';
+      active = mark; draw();
+    }, 'image/png');
+  } catch (e) {
+    alert('导出异常：' + e.message);
+  }
+};
+$('applyAll').onclick = () => { // GLOBAL_APPLY
+  if (active < 0 || !layers[active]) { alert('先选中一个图层'); return; }
+  const src = layers[active];
+  layers.forEach((L, i) => {
+    if (i === active) return;
+    L.font = src.font; L.size = src.size; L.color = src.color; L.stroke = src.stroke;
+    L.strokeColor = src.strokeColor; L.rot = src.rot; L.bg = src.bg; L.bgColor = src.bgColor; L.grad = src.grad; L.color2 = src.color2;
+  });
+  $('hint').textContent = '✅ 已把图层 ' + (active + 1) + ' 的样式应用到全部图层';
+  renderLayers(); draw();
+};
+$('pick').onclick = () => {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    const im = await loadImg(URL.createObjectURL(f));
+    loaded[0] = im; draw();
+  };
+  inp.click();
+};
+
+function toCanvas(e) {
+  const r = cv.getBoundingClientRect();
+  return { x: (e.clientX - r.left) * (cv.width / r.width), y: (e.clientY - r.top) * (cv.height / r.height) };
+}
+let dragging = -1, offX = 0, offY = 0;
+cv.addEventListener('pointerdown', (e) => {
+  const p = toCanvas(e);
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const L = layers[i];
+    const w = L._w || 200, h = L._h || 60;
+    if (p.x >= L.x && p.x <= L.x + w && p.y >= L.y && p.y <= L.y + h) {
+      active = i; dragging = i; offX = p.x - L.x; offY = p.y - L.y;
+      renderLayers(); draw(); return;
+    }
+  }
+  active = -1; draw();
+});
+window.addEventListener('pointermove', (e) => {
+  if (dragging < 0) return;
+  const p = toCanvas(e);
+  layers[dragging].x = p.x - offX;
+  layers[dragging].y = p.y - offY;
+  draw();
+});
+window.addEventListener('pointerup', () => { dragging = -1; });
+
+(async function init() {
+  for (const src of imgs.slice(0, isDetail ? 2 : 1)) {
+    const im = await loadImg(src);
+    if (im) loaded.push(im);
+  }
+  // AUTO_FIT_CANVAS：长图自动适配画布
+  const first = loaded[0];
+  if (first && !isDetail && first.height / first.width > 1.5) {
+    AUTO_TALL = true;
+    cv.width = 750;
+    cv.height = Math.round(750 * (first.height / first.width));
+    $('title').textContent = '长图编辑器 · ' + cv.width + '×' + cv.height;
+  }
+  if (isDetail) {
+    layers = [
+      newLayer((texts.title || '商品标题').slice(0, 16), 40, 90, 56, '#2b2118'),
+      newLayer((texts.sells || ['卖点一'])[0] || '卖点一', 40, 1180, 96, '#ffffff'),
+    ];
+    layers[1].stroke = 6; layers[1].strokeColor = 'rgba(0,0,0,.6)';
+  } else {
+    layers = [newLayer('主标题\n副标题', 80, 720, 96, '#ffffff')];
+  }
+  active = 0;
+  renderLayers();
+  draw();
+})();
+</script>
+</body>
+</html>

@@ -193,7 +193,17 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/update/apply' && req.method === 'POST') {
     (async () => {
       try {
-        const r = await fetch('https://dl.wedao.org.cn/assets/app/latest.json?t=' + Date.now());
+        const UPDATE_HOSTS = [
+  'https://taicore-1453181681.cos.ap-guangzhou.myqcloud.com',
+  'https://dl.wedao.org.cn',
+];
+    let r = null;
+    for (const host of UPDATE_HOSTS) {
+      try {
+        r = await fetch(host + '/assets/app/latest.json?t=' + Date.now());
+        if (r && r.ok) break;
+      } catch (e) { r = null; }
+    }
         const latest = await r.json();
         if (!latest || !latest.url) return send(res, 500, { ok: false, reason: 'no latest.json' });
         const file = path.join(os.tmpdir(), 'WeDAO-Setup-' + latest.version + '.exe');
@@ -218,7 +228,17 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/update/check') {
     (async () => {
       try {
-        const r = await fetch('https://dl.wedao.org.cn/assets/app/latest.json?t=' + Date.now());
+        const UPDATE_HOSTS = [
+  'https://taicore-1453181681.cos.ap-guangzhou.myqcloud.com',
+  'https://dl.wedao.org.cn',
+];
+    let r = null;
+    for (const host of UPDATE_HOSTS) {
+      try {
+        r = await fetch(host + '/assets/app/latest.json?t=' + Date.now());
+        if (r && r.ok) break;
+      } catch (e) { r = null; }
+    }
         const latest = await r.json();
         let current = '';
         try { current = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8')).version || ''; } catch (e) {}

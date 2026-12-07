@@ -345,12 +345,12 @@ window.__ModuleLoader__.load({
     if (typeof document === 'undefined') return;
     var FEATURES = [
       { name: 'AI 一键出图', url: 'http://127.0.0.1:8793/', desc: '上传商品图 → 主图 + 详情页' },
-      { name: '主图设计器', url: 'http://127.0.0.1:8793/', desc: '拖拽排版 · 描边 · 导出 PNG' },
+      { name: '主图设计器', url: 'http://127.0.0.1:8793/designer.html', desc: '拖拽排版 · 描边 · 导出 PNG' },
       { name: 'AI 员工团队', url: 'http://127.0.0.1:8796/', desc: '圆桌会议 · 单聊 · 团队任务流水线' },
       { name: '视频工坊', url: 'http://127.0.0.1:8790/', desc: 'AI 配图 + 文案 + 配音 + 自动成片' },
       { name: '获客助手', url: 'http://127.0.0.1:8792/', desc: '评论意向 · 回复草稿 · 线索' },
       { name: '获客设置', url: 'http://127.0.0.1:8792/profile', desc: '行业 · 门店 · 产品档案' },
-      { name: '客服助手', url: 'http://127.0.0.1:8792/profile', desc: '话术库 · 售后处理（配置中）' },
+      { name: '账号中心', url: 'http://127.0.0.1:8800/', desc: '登录 · 授权 · 额度' },
       { name: '用量中心', url: 'http://127.0.0.1:8791/', desc: 'Token 用量 · 费用估算 · 官方充值' }
     ];
     var BASE = 'http://127.0.0.1:8793';
@@ -410,7 +410,7 @@ window.__ModuleLoader__.load({
       if (document.getElementById('wedao-wb')) return;
       var box = document.createElement('div');
       box.id = 'wedao-wb';
-      box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:92vw;height:88vh;z-index:2147483600;background:#0b1220;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.6);border:1px solid #1c2740';
+      box.style.cssText = 'position:fixed;left:0;right:0;bottom:66px;z-index:2147483004;display:flex;align-items:center;gap:8px;background:rgba(12,20,32,.98);border-top:1px solid rgba(232,194,106,.45);padding:5px 12px;color:#dbe9f7;font-size:11.5px;line-height:1.4';
       var bar = document.createElement('div');
       bar.style.cssText = 'height:46px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;background:#0f1523;border-bottom:1px solid #1c2740;color:#dff6ff;font:700 13px "Microsoft YaHei",sans-serif;cursor:move';
       bar.innerHTML = '<span>✦ AI 工作台 · <span id="wedao-wb-title"></span></span><span><button id="wedao-wb-new" style="margin-right:8px;background:#1c2740;color:#cfe0ff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px">浏览器打开</button><button id="wedao-wb-x" style="background:#ef4444;color:#fff;border:0;border-radius:8px;padding:6px 12px;cursor:pointer;font-size:12px">关闭</button></span>';
@@ -443,7 +443,11 @@ window.__ModuleLoader__.load({
       bodyEl.appendChild(ov);
       fr.addEventListener('load', function () { ov.style.display = 'none'; });
       box.appendChild(bar); box.appendChild(bodyEl);
-      document.body.appendChild(box);
+      var group = document.getElementById('tc-nav-group');
+      var side = document.querySelector('.pI_x6G_sidebarCol');
+      if (group && group.parentElement) group.parentElement.insertBefore(box, group.nextSibling);
+      else if (side) side.appendChild(box);
+      else document.body.appendChild(box);
       document.getElementById('wedao-wb-x').onclick = close;
       document.getElementById('wedao-wb-new').onclick = function () {
         var x = new XMLHttpRequest(); x.open('GET', BASE + '/open', true); x.send();
@@ -839,23 +843,91 @@ window.__ModuleLoader__.load({
 })();
 
 
-/* TAICORE_LICENSE_ALWAYS：我们的发行版默认已授权（避免显示"未授权"） */
+/* TAICORE_LICENSE_V2：授权/试用状态（本地 account-service 校验） */
 (function () {
   try {
     if (typeof document === 'undefined') return;
-    function fix() {
-      var btn = document.getElementById('tc-license-btn');
-      if (!btn) return;
-      var sp = btn.querySelector('span');
-      if (sp && sp.textContent.trim() !== '已授权') {
-        sp.textContent = '已授权';
-        btn.style.background = 'rgba(34,211,238,.14)';
-        btn.style.color = '#8ff0ff';
-        btn.style.border = '1px solid rgba(34,211,238,.4)';
-      }
+    var API = 'http://127.0.0.1:8800';
+    var last = null;
+    try {
+      var st = document.createElement('style');
+      st.id = 'tc-license-hide';
+      st.textContent = '#tc-license-btn{display:none!important}#tc-license-mask{display:none!important}';
+      (document.head || document.documentElement).appendChild(st);
+    } catch (e) {}
+
+    var chip = document.createElement('div');
+    chip.id = 'tc-lic-chip';
+    chip.style.cssText = 'position:fixed;right:14px;bottom:92px;z-index:2147483001;padding:5px 10px;border-radius:20px;font-size:12px;cursor:pointer;background:rgba(13,21,34,.92);border:1px solid rgba(120,200,255,.3);color:#cfe3f5;user-select:none';
+    chip.textContent = '授权状态…';
+
+    var dlg = document.createElement('div');
+    dlg.id = 'tc-lic-dlg';
+    dlg.style.cssText = 'position:fixed;inset:0;z-index:2147483003;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6)';
+    dlg.innerHTML = '<div style="width:min(92vw,420px);background:#0c1420;border:1px solid rgba(120,200,255,.25);border-radius:14px;padding:20px;color:#e6f2ff;font-size:13px">' +
+      '<div style="font-weight:700;font-size:15px;margin-bottom:12px">授权 / 激活</div>' +
+      '<div id="tc-lic-state" style="color:#8aa0b8;margin-bottom:10px">读取中…</div>' +
+      '<div style="color:#8aa0b8;font-size:12px;margin-bottom:4px">设备码（购买时提供给客服）</div>' +
+      '<div id="tc-lic-dev" style="font-family:Consolas,monospace;background:#080f19;padding:8px;border-radius:8px;margin-bottom:12px;word-break:break-all">—</div>' +
+      '<div style="color:#8aa0b8;font-size:12px;margin-bottom:4px">激活码</div>' +
+      '<textarea id="tc-lic-code" placeholder="粘贴 WD1.xxx.xxx" style="width:100%;height:72px;background:#080f19;border:1px solid rgba(120,200,255,.25);border-radius:8px;color:#e6f2ff;padding:8px;font-size:12px;resize:vertical"></textarea>' +
+      '<div id="tc-lic-msg" style="font-size:12px;min-height:18px;margin:8px 0"></div>' +
+      '<a id="tc-contract-link" href="https://dl.wedao.org.cn/site/v2/terms.html" target="_blank" style="color:#7cc4ff;font-size:12px;display:block;margin-bottom:8px">服务条款与隐私说明</a>' +
+      '<div style="display:flex;gap:8px;justify-content:flex-end">' +
+      '<button id="tc-lic-close" style="background:#132033;color:#a9c4dd;border:1px solid rgba(120,200,255,.25);border-radius:8px;padding:8px 14px;cursor:pointer">关闭</button>' +
+      '<button id="tc-lic-ok" style="background:linear-gradient(135deg,#2a6df5,#1a4fd0);color:#fff;border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-weight:700">激活</button>' +
+      '</div></div>';
+
+    function fmt(s) {
+      if (!s || !s.ok) return { text: '授权服务未启动', color: '#ff9a9a' };
+      if (s.state === 'active') return { text: '已激活 · 到期 ' + s.exp + '（剩 ' + s.daysLeft + ' 天）', color: '#8ef0bb' };
+      if (s.state === 'trial') return { text: '试用 · 剩 ' + s.daysLeft + ' 天（到期 ' + s.exp + '）', color: '#e8c26a' };
+      if (s.state === 'unactivated') return { text: '未激活 · 点此输入激活码', color: '#a9c4dd' };
+      if (s.state === 'expired') return { text: '试用已到期 · 点此激活', color: '#ff9a9a' };
+      if (s.state === 'invalid') return { text: '授权异常：' + (s.reason || ''), color: '#ff9a9a' };
+      return { text: '未激活', color: '#a9c4dd' };
     }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fix); else fix();
-    setInterval(fix, 1200);
+    function render(s) {
+      last = s;
+      var f = fmt(s);
+      chip.textContent = f.text;
+      chip.style.color = f.color;
+      var st = dlg.querySelector('#tc-lic-state');
+      if (st) st.innerHTML = f.text + (s && s.exp ? '' : '');
+      var dev = dlg.querySelector('#tc-lic-dev');
+      if (dev && s && s.device) dev.textContent = s.device;
+    }
+    function load() {
+      fetch(API + '/license/status').then(function (r) { return r.json(); }).then(render).catch(function () { render(null); });
+    }
+    function open() { dlg.style.display = 'flex'; load(); }
+    function close() { dlg.style.display = 'none'; }
+
+    function mount() {
+      if (!document.body.contains(chip)) document.body.appendChild(chip);
+      else if (!document.body.contains(chip)) document.body.appendChild(chip);
+      if (!document.body.contains(dlg)) document.body.appendChild(dlg);
+      chip.onclick = open;
+      var c = dlg.querySelector('#tc-lic-close'); if (c) c.onclick = close;
+      var ok = dlg.querySelector('#tc-lic-ok');
+      if (ok) ok.onclick = function () {
+        var code = dlg.querySelector('#tc-lic-code').value.trim();
+        var msg = dlg.querySelector('#tc-lic-msg');
+        if (!code) { msg.textContent = '请粘贴激活码'; msg.style.color = '#ff9a9a'; return; }
+        msg.textContent = '校验中…'; msg.style.color = '#8aa0b8';
+        fetch(API + '/license/activate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (j.ok) { msg.textContent = '激活成功，到期 ' + j.exp; msg.style.color = '#8ef0bb'; render(j); }
+            else { msg.textContent = '激活失败：' + (j.reason || '未知'); msg.style.color = '#ff9a9a'; }
+          })
+          .catch(function () { msg.textContent = '授权服务未启动'; msg.style.color = '#ff9a9a'; });
+      };
+    }
+    mount();
+    setInterval(mount, 3000);
+    load();
+    setInterval(load, 60000);
   } catch (e) {}
 })();
 
@@ -948,7 +1020,13 @@ window.__ModuleLoader__.load({
       var hasTabs = document.querySelectorAll('[role="tab"],[class*="tabBar"],[class*="tab-bar"]').length > 0;
       return !hasTabs;
     }
+    function hideDup() {
+      Array.from(document.querySelectorAll('button.dsh-mcp-footer-action')).forEach(function (b) {
+        if (/AI 工作台|手机访问/.test(b.textContent || '')) b.style.display = 'none';
+      });
+    }
     function tick() {
+      hideDup();
       if (Date.now() - lastUser < 60000) return;
       var b = findCollapseBtn();
       if (!b) return;
@@ -1023,7 +1101,11 @@ window.__ModuleLoader__.load({
       f.src = 'http://127.0.0.1:8800/mobile';
       f.style.cssText = 'flex:1;border:0;background:#fff';
       box.appendChild(f);
-      document.body.appendChild(box);
+      var group = document.getElementById('tc-nav-group');
+      var side = document.querySelector('.pI_x6G_sidebarCol');
+      if (group && group.parentElement) group.parentElement.insertBefore(box, group.nextSibling);
+      else if (side) side.appendChild(box);
+      else document.body.appendChild(box);
       document.getElementById('tc-mobile-x').onclick = function () { box.remove(); };
 
       var head = box.firstChild;
@@ -1808,7 +1890,27 @@ window.__ModuleLoader__.load({
 
 
 
-/* TAICORE_MOBILE_V2：手机单列 + 抽屉式侧栏（唯一移动端逻辑，无循环） */
+/* TAICORE_CONSENT：侧栏常驻「条款与隐私」入口（不遮挡） */
+(function () {
+  try {
+    function mount() {
+      var side = document.querySelector('.pI_x6G_sidebarCol');
+      if (!side || document.getElementById('tc-terms-link')) return;
+      var a = document.createElement('a');
+      a.id = 'tc-terms-link';
+      a.href = 'https://dl.wedao.org.cn/site/v2/terms.html';
+      a.target = '_blank';
+      a.textContent = '服务条款与隐私';
+      a.style.cssText = 'display:block;margin:10px 14px 8px;color:#7c8ba6;font-size:11.5px;text-decoration:none;opacity:.85';
+      side.appendChild(a);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+    setInterval(mount, 2000);
+  } catch (e) {}
+})();
+
+
+/* TAICORE_MOBILE_V2：手机单列 + 抽屉式侧栏 */
 (function () {
   try {
     var st = document.createElement('style');
@@ -1828,25 +1930,50 @@ window.__ModuleLoader__.load({
       'body.tc-drawer-open #tc-drawer-mask { display: block; }',
     ].join('\n');
     (document.head || document.documentElement).appendChild(st);
-
     var btn = document.createElement('div');
     btn.id = 'tc-drawer-btn';
     btn.textContent = '☰';
     var mask = document.createElement('div');
     mask.id = 'tc-drawer-mask';
-
-    function closeDrawer() { document.body.classList.remove('tc-drawer-open'); }
-    btn.addEventListener('click', function (e) {
-      e.stopPropagation();
-      document.body.classList.toggle('tc-drawer-open');
-    });
-    mask.addEventListener('click', closeDrawer);
-
+    btn.addEventListener('click', function (e) { e.stopPropagation(); document.body.classList.toggle('tc-drawer-open'); });
+    mask.addEventListener('click', function () { document.body.classList.remove('tc-drawer-open'); });
     function mount() {
       if (!document.body.contains(btn)) document.body.appendChild(btn);
       if (!document.body.contains(mask)) document.body.appendChild(mask);
     }
     mount();
     setInterval(mount, 3000);
+  } catch (e) {}
+})();
+
+/* TAICORE_CN：关键英文汉化 */
+(function () {
+  try {
+    var CN = { 'DS Bot': '为道助手', 'Chief': '主理人', 'Chief of Staff': '首席助理' };
+    function run() {
+      var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      var n;
+      while ((n = w.nextNode())) { var t = (n.nodeValue || '').trim(); if (CN[t]) n.nodeValue = CN[t]; }
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+    setInterval(run, 1500);
+  } catch (e) {}
+})();
+
+/* TAICORE_MOBILE_MODAL：手机访问弹层（带返回） */
+(function () {
+  try {
+    window.openMobile = function () {
+      if (document.getElementById('tc-mobile-modal')) return;
+      var d = document.createElement('div');
+      d.id = 'tc-mobile-modal';
+      d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2147483005;display:flex;align-items:center;justify-content:center';
+      d.innerHTML = '<div style="position:relative;width:min(94vw,480px);background:#0c1420;border:1px solid rgba(120,200,255,.25);border-radius:14px;overflow:hidden">' +
+        '<button id="tc-mobile-close" style="position:absolute;right:8px;top:8px;z-index:2;background:#1a2940;color:#dbe9f7;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">返回</button>' +
+        '<iframe src="http://127.0.0.1:8766/mobile" style="width:100%;height:72vh;border:0;background:#fff"></iframe></div>';
+      document.body.appendChild(d);
+      document.getElementById('tc-mobile-close').onclick = function () { d.remove(); };
+      d.onclick = function (e) { if (e.target === d) d.remove(); };
+    };
   } catch (e) {}
 })();

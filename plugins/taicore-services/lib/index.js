@@ -75,7 +75,7 @@ function start(ctx) {
     });
     child.unref();
     log('spawned pid=' + child.pid);
-    warm();
+    setTimeout(warm, 12000);
     // 手机访问桥（本地反向代理，指向当前实例）
     try {
       const bridge = path.join(appDir, 'tools', 'dsh-token-proxy.mjs');

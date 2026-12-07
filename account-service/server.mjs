@@ -51,6 +51,59 @@ function userByToken(req) {
 const FREE_CREDITS = 10;       // 新用户赠送
 const MAX_DEVICES = 2;         // 单账号最多设备数
 
+// ===== 授权 / 试用（本地离线校验）=====
+const LICENSE_FILE = path.join(process.env.APPDATA || os.homedir(), 'WeDAO', 'license.json');
+const TRIAL_FILE = path.join(process.env.APPDATA || os.homedir(), 'WeDAO', 'trial.json');
+const LICENSE_PUB = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAV9niLspUN6BR5DjfavKarUdxjSE0DadbRMbL1/4XQyY=
+-----END PUBLIC KEY-----`;
+function deviceId() {
+  let mac = '';
+  try {
+    const nets = os.networkInterfaces();
+    for (const k of Object.keys(nets)) {
+      for (const ni of nets[k] || []) {
+        if (!ni.internal && ni.mac && ni.mac !== '00:00:00:00:00:00') { mac = ni.mac; break; }
+      }
+      if (mac) break;
+    }
+  } catch (e) {}
+  return crypto.createHash('sha256').update(os.hostname() + '|' + mac + '|' + os.arch()).digest('hex').slice(0, 16).toUpperCase();
+}
+function readJsonFile(f, d) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return d; } }
+function writeJsonFile(f, v) { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2), 'utf8'); }
+function verifyCode(code, dev) {
+  try {
+    const parts = String(code || '').trim().split('.');
+    if (parts.length !== 3 || parts[0] !== 'WD1') return { ok: false, reason: '格式不正确' };
+    const payload = Buffer.from(parts[1], 'base64url').toString('utf8');
+    const sig = Buffer.from(parts[2], 'base64url');
+    const pub = crypto.createPublicKey(LICENSE_PUB);
+    if (!crypto.verify(null, Buffer.from(payload), pub, sig)) return { ok: false, reason: '签名无效' };
+    const data = JSON.parse(payload);
+    if (data.exp < new Date().toISOString().slice(0, 10)) return { ok: false, reason: '已过期', data };
+    if (data.device && data.device !== '*' && dev && data.device !== dev) return { ok: false, reason: '设备不匹配', data };
+    return { ok: true, data };
+  } catch (e) { return { ok: false, reason: '校验异常' }; }
+}
+function licenseStatus() {
+  const dev = deviceId();
+  const lic = readJsonFile(LICENSE_FILE, null);
+  if (lic && lic.code) {
+    const r = verifyCode(lic.code, dev);
+    if (r.ok) {
+      const days = Math.ceil((new Date(r.data.exp + 'T23:59:59') - Date.now()) / 86400000);
+      return { ok: true, state: 'active', tier: r.data.tier, exp: r.data.exp, daysLeft: days, device: dev };
+    }
+    return { ok: true, state: 'invalid', reason: r.reason, exp: r.data && r.data.exp, device: dev };
+  }
+  let t = readJsonFile(TRIAL_FILE, null);
+  if (!t) { t = { start: new Date().toISOString().slice(0, 10) }; writeJsonFile(TRIAL_FILE, t); }
+  const end = new Date(new Date(t.start + 'T00:00:00').getTime() + 7 * 86400000);
+  const days = Math.ceil((end - Date.now()) / 86400000);
+  return { ok: true, state: days > 0 ? 'trial' : 'expired', daysLeft: Math.max(0, days), exp: end.toISOString().slice(0, 10), device: dev };
+}
+
 const routes = {
   'POST /api/auth/sms/send'(body) {
     const mobile = String(body.mobile || '').trim();
@@ -123,6 +176,16 @@ const routes = {
   'POST /api/auth/wx/qrcode'() {
     return { ok: false, reason: '微信扫码登录待接入：需要微信开放平台网站应用 AppID' };
   },
+
+  // 授权 / 试用
+  'GET /license/status'() { return licenseStatus(); },
+  'GET /license/device'() { return { ok: true, device: deviceId() }; },
+  'POST /license/activate'(body) {
+    const r = verifyCode(body && body.code, deviceId());
+    if (!r.ok) return { ok: false, reason: r.reason };
+    writeJsonFile(LICENSE_FILE, { code: String(body.code).trim(), tier: r.data.tier, exp: r.data.exp, activatedAt: new Date().toISOString() });
+    return Object.assign({ ok: true }, licenseStatus());
+  },
 };
 
 const server = http.createServer(async (req, res) => {
@@ -149,6 +212,7 @@ h1{font-size:18px;margin:0 0 6px}.s{color:#7c8ba6;font-size:12.5px;margin-bottom
 .url{font-family:Consolas,monospace;font-size:13px;color:#7ee7ff;word-break:break-all;margin-top:10px}
 .tip{color:#5f6f8a;font-size:11.5px;line-height:1.7;margin-top:14px}
 </style></head><body><div class="card">
+<button onclick="try{history.length>1?history.back():window.close()}catch(e){window.close()}" style="position:fixed;left:14px;top:14px;z-index:9;background:#1a2940;color:#dbe9f7;border:0;border-radius:8px;padding:7px 14px;cursor:pointer">返回</button>
 <h1>为道 WeDAO · 手机访问</h1><div class="s">用手机相机扫码，或直接输入下面的地址</div>
 <img src="/qr.png" alt="QR" onerror="this.style.display='none'">
 <div class="url">http://${host}:3082</div>
