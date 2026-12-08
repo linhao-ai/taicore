@@ -367,3 +367,23 @@ if (Test-Path $dist) {
     }
   }
 }
+
+
+# WEDAO_DISABLE_OPTIONAL：发行包停用非核心插件（启动 39s -> 25s）
+$disableDir = Join-Path $Upstream 'dsh-desktop/assets/plugins'
+if (Test-Path $disableDir) {
+  $names = @(
+    'ds-harness-remote','dsh-plugin-shop','dsh-wsl-settings','dsh-network-proxy','dsh-notify',
+    'dsh-session-manager','dsh-subagent-lens','dsh-super-injector','billion-context','dsh-synapse',
+    'dsh-openclaw-bridge','dsh-free-search','dsh-easyrewrite','dsh-goal-completion','dsh-context',
+    'dsh-conversation-tweaks','dsh-prompt-optimizer','dsh-prompt-custom','dsh-file-changes',
+    'dsh-change-review','dsh-input-fold','dsh-input-history','dsh-builtin-manager','dsh-balance',
+    'dsh-settings-groups','dsh-settings-nav-custom','dsh-workspace-anchor','dsh-toolbox-ui'
+  )
+  $off = 0
+  foreach ($n in $names) {
+    $p = Join-Path $disableDir $n
+    if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue; $off++ }
+  }
+  Write-Host "[slim] disabled optional plugins: $off"
+}
