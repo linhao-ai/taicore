@@ -1020,13 +1020,7 @@ window.__ModuleLoader__.load({
       var hasTabs = document.querySelectorAll('[role="tab"],[class*="tabBar"],[class*="tab-bar"]').length > 0;
       return !hasTabs;
     }
-    function hideDup() {
-      Array.from(document.querySelectorAll('button.dsh-mcp-footer-action')).forEach(function (b) {
-        if (/AI 工作台|手机访问/.test(b.textContent || '')) b.style.display = 'none';
-      });
-    }
     function tick() {
-      hideDup();
       if (Date.now() - lastUser < 60000) return;
       var b = findCollapseBtn();
       if (!b) return;

@@ -50,6 +50,26 @@ async function ensureGateway() {
   return false;
 }
 
+
+function webToken() {
+  try {
+    const log = path.join(process.env.APPDATA || os.homedir(), 'dsh-desktop', 'logs', 'dsh-web.log');
+    const s = fs.readFileSync(log, 'utf8');
+    const m = [...s.matchAll(/\?token=([A-Za-z0-9_\-]+)/g)].pop();
+    return m ? m[1] : '';
+  } catch (e) { return ''; }
+}
+async function webTokenLogin() {
+  const t = webToken();
+  if (!t) return false;
+  const r = await raw({ hostname: '127.0.0.1', port: PRIMARY_PORT, path: '/?token=' + t, method: 'GET', headers: { Host: '127.0.0.1:' + PRIMARY_PORT } });
+  for (const line of r.cookies) {
+    const m = /dsh-auth-[^=;\s]+=[^;]+/.exec(line);
+    if (m) AUTH_COOKIE = m[0];
+  }
+  return !!AUTH_COOKIE;
+}
+
 async function handshake() {
   if (!TOKEN) return false;
   const body = 'token=' + encodeURIComponent(TOKEN);
@@ -75,10 +95,11 @@ async function handshake() {
 
 // 不再启动第二个 dsh 实例（避免工作区锁）；握手由 pocket 直接完成
 // await ensureGateway();
-for (let i = 0; i < 15; i++) {
+for (let i = 0; i < 8; i++) {
   if (await handshake()) break;
-  await sleep(1000);
+  await sleep(600);
 }
+if (!AUTH_COOKIE) { await webTokenLogin(); }
 const logLine = 'bridge: token=' + (TOKEN ? 'yes' : 'no') + ' pocket=' + (POCKET_COOKIE ? 'yes' : 'no') + ' auth=' + (AUTH_COOKIE ? 'yes' : 'no') + '\\n';
 try { fs.appendFileSync(path.join(os.tmpdir(), 'wedao-bridge.log'), logLine); } catch (e) {}
 console.log(logLine.trim());
