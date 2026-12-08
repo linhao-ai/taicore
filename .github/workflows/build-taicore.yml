@@ -79,6 +79,17 @@ jobs:
         working-directory: upstream
         run: bash dsh-tauri/scripts/stage-payload.sh
 
+      - name: Slim plugins (payload)
+        shell: pwsh
+        run: |
+          $pp = 'upstream/dsh-tauri/pp/assets/plugins'
+          if (Test-Path $pp) {
+            $names = @('ds-harness-remote','dsh-plugin-shop','dsh-wsl-settings','dsh-network-proxy','dsh-notify','dsh-session-manager','dsh-subagent-lens','dsh-super-injector','billion-context','dsh-synapse','dsh-openclaw-bridge','dsh-free-search','dsh-easyrewrite','dsh-goal-completion','dsh-context','dsh-conversation-tweaks','dsh-prompt-optimizer','dsh-prompt-custom','dsh-file-changes','dsh-change-review','dsh-input-fold','dsh-input-history','dsh-builtin-manager','dsh-balance','dsh-settings-groups','dsh-settings-nav-custom','dsh-workspace-anchor','dsh-toolbox-ui')
+            $off = 0
+            foreach ($n in $names) { $p = Join-Path $pp $n; if (Test-Path $p) { Remove-Item $p -Recurse -Force -ErrorAction SilentlyContinue; $off++ } }
+            Write-Host "[slim] disabled optional plugins: $off"
+          }
+
       - name: Install voice engine # WEDAO_VOICE_ENGINE
         shell: pwsh
         run: |
