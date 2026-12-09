@@ -1982,6 +1982,7 @@ window.__ModuleLoader__.load({
       { name: '视频工坊', url: 'http://127.0.0.1:8790/' },
       { name: '获客助手', url: 'http://127.0.0.1:8792/' },
       { name: '获客设置', url: 'http://127.0.0.1:8792/profile' },
+      { name: '客服助手', url: 'http://127.0.0.1:8792/profile#cs' },
       { name: '账号中心', url: 'http://127.0.0.1:8800/' },
       { name: '用量中心', url: 'http://127.0.0.1:8791/' }
     ];
@@ -2008,7 +2009,7 @@ window.__ModuleLoader__.load({
       var cards = FEATURES.map(function (f) {
         return '<button data-url="' + f.url + '" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:10px;border:1px solid rgba(120,200,255,.18);background:rgba(120,200,255,.06);color:#dbe9f7;cursor:pointer;font-size:14px">' + f.name + ' <span style="color:#5c6b85;font-size:12px">打开</span></button>';
       }).join('');
-      var d = overlay('AI 工作台 · 八个工具', '<div style="padding:14px">' + cards + '</div>');
+      var d = overlay('AI 工作台 · 九个工具', '<div style="padding:14px">' + '<p style="margin:0 0 8px;color:#7c8ba6;font-size:12px">点任意工具，在弹层里打开</p>' + cards + '</div>');
       d.querySelectorAll('button[data-url]').forEach(function (b) {
         b.onclick = function () { openUrl(b.textContent.trim().replace(/ 打开$/, ''), b.getAttribute('data-url')); };
       });
@@ -2018,10 +2019,34 @@ window.__ModuleLoader__.load({
         '<div id="tc-qr" style="display:flex;justify-content:center;margin:6px 0 10px"></div>' +
         '<p style="margin:6px 0">手机和电脑连同一个 WiFi，扫码打开</p>' +
         '<p style="margin:6px 0;color:#2a6df5;font-size:15px">http://192.168.2.65:3082</p>' +
-        '<p style="color:#5c6b85;font-size:12px">扫码后在手机浏览器打开，添加到桌面即可</p></div>');
+        '<p style="color:#5c6b85;font-size:12px">扫码后在手机浏览器打开，添加到桌面即可</p>' +
+        '<div style="margin-top:18px;border-top:1px solid #e5e9f0;padding-top:14px">' +
+        '<p style="margin:0 0 8px;color:#0b101c">手机不在同一 WiFi？</p>' +
+        '<button id="tc-tunnel-btn" style="background:#2a6df5;color:#fff;border:0;border-radius:8px;padding:8px 16px;cursor:pointer">生成外网地址</button>' +
+        '<p id="tc-tunnel-msg" style="color:#5c6b85;font-size:12px;margin:8px 0 0"></p><div id="tc-tunnel-qr" style="margin-top:8px"></div></div></div>');
       function renderQr() {
         try { var qr = window.qrcode(0, 'M'); qr.addData('http://192.168.2.65:3082'); qr.make(); document.getElementById('tc-qr').innerHTML = qr.createImgTag(6, 8); } catch (e) {}
       }
+      var tb = document.getElementById('tc-tunnel-btn');
+      if (tb) tb.onclick = function () {
+        var msg = document.getElementById('tc-tunnel-msg');
+        msg.textContent = '正在生成，约 10-20 秒…';
+        fetch('http://127.0.0.1:8898/start', { method: 'POST' }).catch(function () {});
+        var tries = 0;
+        var timer = setInterval(function () {
+          tries++;
+          fetch('http://127.0.0.1:8898/status').then(function (r) { return r.json(); }).then(function (j) {
+            if (j && j.url) {
+              clearInterval(timer);
+              msg.innerHTML = '外网地址：<a href="' + j.url + '" target="_blank" style="color:#2a6df5">' + j.url + '</a>';
+              try { var q = window.qrcode(0, 'M'); q.addData(j.url); q.make(); document.getElementById('tc-tunnel-qr').innerHTML = q.createImgTag(4, 6); } catch (e) {}
+            } else if (tries > 12) {
+              clearInterval(timer);
+              msg.textContent = '外网通道暂不可用（服务商限流），请稍后重试；同一 WiFi 可直接扫码。';
+            }
+          }).catch(function () {});
+        }, 1000);
+      };
       if (window.qrcode) { renderQr(); } else {
         var s = document.createElement('script');
         s.src = 'https://dl.wedao.org.cn/site/qrcode.js';
@@ -2087,3 +2112,24 @@ window.__ModuleLoader__.load({
 /* tc-hide-native：隐藏底部重复的 工作台/手机访问，仅保留侧栏面板 */
 (function(){try{function h(){Array.from(document.querySelectorAll('button.dsh-mcp-footer-action')).forEach(function(b){if(/AI 工作台|手机访问/.test(b.textContent||''))b.style.display='none';});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',h);else h();setInterval(h,2000);}catch(e){}})();
+
+
+/* tc-hide-fast v2：CSS 先行隐藏，观察器再放行非目标按钮（防闪动） */
+(function(){try{
+  var st=document.createElement('style');
+  st.textContent='.dsh-mcp-footer-action{visibility:hidden!important}';
+  (document.head||document.documentElement).appendChild(st);
+  function fix(root){
+    Array.from((root||document).querySelectorAll('button.dsh-mcp-footer-action')).forEach(function(b){
+      if(/AI 工作台|手机访问/.test(b.textContent||'')){ b.style.display='none'; }
+      else { b.style.visibility='visible'; }
+    });
+  }
+  function boot(){
+    fix(document);
+    new MutationObserver(function(ms){ ms.forEach(function(m){ m.addedNodes.forEach(function(n){ if(n.nodeType===1) fix(n); }); }); })
+      .observe(document.body,{childList:true,subtree:true});
+    setInterval(function(){ fix(document); },1500);
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot); else boot();
+}catch(e){}})();
