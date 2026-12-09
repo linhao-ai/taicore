@@ -2027,9 +2027,13 @@ window.__ModuleLoader__.load({
         s.src = 'https://dl.wedao.org.cn/site/qrcode.js';
         s.onload = renderQr;
         document.head.appendChild(s);
+        setTimeout(renderQr, 1200);
       }
     }
     function tick() {
+      Array.from(document.querySelectorAll('button.dsh-mcp-footer-action')).forEach(function (b) {
+        if (/AI 工作台|手机访问/.test(b.textContent || '')) b.style.display = 'none';
+      });
       var side = document.querySelector('.pI_x6G_sidebarCol');
       if (!side) return;
       if (!document.getElementById('tc-side-panel')) {
@@ -2048,13 +2052,15 @@ window.__ModuleLoader__.load({
         document.body.appendChild(box);
       }
       var chip = document.getElementById('tc-lic-chip');
-      if (chip && /未启动|加载/.test(chip.textContent || '')) {
+      if (chip && (!window.__tcLicAt || Date.now() - window.__tcLicAt > 8000)) {
         fetch('http://127.0.0.1:8800/license/status').then(function (r) { return r.json(); }).then(function (j) {
-          if (j && j.state === 'active') chip.textContent = '已激活 · 到期 ' + j.exp;
+          window.__tcLicAt = Date.now();
+          if (j && j.state === 'active') { window.__tcLicText = '已激活 · 到期 ' + j.exp; chip.textContent = window.__tcLicText; }
           else if (j && j.state) chip.textContent = j.state === 'unactivated' ? '未激活' : j.state;
         }).catch(function () {});
       }
       if (chip) {
+        if (window.__tcLicText) chip.textContent = window.__tcLicText;
         chip.style.position = 'static';
         chip.style.margin = '8px 0 0';
         chip.style.display = 'inline-block';
