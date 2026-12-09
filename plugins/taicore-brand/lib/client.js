@@ -2014,7 +2014,20 @@ window.__ModuleLoader__.load({
       });
     }
     function openMobile() {
-      overlay('手机访问', '<iframe src="http://127.0.0.1:8766/m" style="width:100%;height:100%;border:0;background:#fff"></iframe>');
+      var d = overlay('手机访问', '<div style="padding:26px;background:#fff;color:#0b101c;text-align:center;font-size:14px">' +
+        '<div id="tc-qr" style="display:flex;justify-content:center;margin:6px 0 10px"></div>' +
+        '<p style="margin:6px 0">手机和电脑连同一个 WiFi，扫码打开</p>' +
+        '<p style="margin:6px 0;color:#2a6df5;font-size:15px">http://192.168.2.65:3082</p>' +
+        '<p style="color:#5c6b85;font-size:12px">扫码后在手机浏览器打开，添加到桌面即可</p></div>');
+      function renderQr() {
+        try { var qr = window.qrcode(0, 'M'); qr.addData('http://192.168.2.65:3082'); qr.make(); document.getElementById('tc-qr').innerHTML = qr.createImgTag(6, 8); } catch (e) {}
+      }
+      if (window.qrcode) { renderQr(); } else {
+        var s = document.createElement('script');
+        s.src = 'https://dl.wedao.org.cn/site/qrcode.js';
+        s.onload = renderQr;
+        document.head.appendChild(s);
+      }
     }
     function tick() {
       var side = document.querySelector('.pI_x6G_sidebarCol');
@@ -2064,3 +2077,7 @@ window.__ModuleLoader__.load({
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   } catch (e) {}
 })();
+
+/* tc-hide-native：隐藏底部重复的 工作台/手机访问，仅保留侧栏面板 */
+(function(){try{function h(){Array.from(document.querySelectorAll('button.dsh-mcp-footer-action')).forEach(function(b){if(/AI 工作台|手机访问/.test(b.textContent||''))b.style.display='none';});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',h);else h();setInterval(h,2000);}catch(e){}})();
