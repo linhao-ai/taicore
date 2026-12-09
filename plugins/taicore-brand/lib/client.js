@@ -1964,10 +1964,103 @@ window.__ModuleLoader__.load({
       d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:2147483005;display:flex;align-items:center;justify-content:center';
       d.innerHTML = '<div style="position:relative;width:min(94vw,480px);background:#0c1420;border:1px solid rgba(120,200,255,.25);border-radius:14px;overflow:hidden">' +
         '<button id="tc-mobile-close" style="position:absolute;right:8px;top:8px;z-index:2;background:#1a2940;color:#dbe9f7;border:0;border-radius:8px;padding:6px 12px;cursor:pointer">返回</button>' +
-        '<iframe src="http://127.0.0.1:8766/mobile" style="width:100%;height:72vh;border:0;background:#fff"></iframe></div>';
+        '<iframe src="http://127.0.0.1:8766/m" style="width:100%;height:72vh;border:0;background:#fff"></iframe></div>';
       document.body.appendChild(d);
       document.getElementById('tc-mobile-close').onclick = function () { d.remove(); };
       d.onclick = function (e) { if (e.target === d) d.remove(); };
     };
+  } catch (e) {}
+})();
+
+/* TAICORE_SIDE_PANEL_V3：侧栏功能入口（工作台/手机/条款/授权），不遮挡工作区 */
+(function () {
+  try {
+    var FEATURES = [
+      { name: 'AI 一键出图', url: 'http://127.0.0.1:8793/' },
+      { name: '主图设计器', url: 'http://127.0.0.1:8793/designer.html' },
+      { name: 'AI 员工团队', url: 'http://127.0.0.1:8796/' },
+      { name: '视频工坊', url: 'http://127.0.0.1:8790/' },
+      { name: '获客助手', url: 'http://127.0.0.1:8792/' },
+      { name: '获客设置', url: 'http://127.0.0.1:8792/profile' },
+      { name: '账号中心', url: 'http://127.0.0.1:8800/' },
+      { name: '用量中心', url: 'http://127.0.0.1:8791/' }
+    ];
+    function overlay(title, bodyHtml) {
+      var old = document.getElementById('tc-panel-overlay');
+      if (old) old.remove();
+      var d = document.createElement('div');
+      d.id = 'tc-panel-overlay';
+      d.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:2147483006;display:flex;align-items:center;justify-content:center';
+      d.innerHTML = '<div style="position:relative;width:min(94vw,900px);height:min(86vh,760px);background:#0c1420;border:1px solid rgba(120,200,255,.25);border-radius:14px;overflow:hidden">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid rgba(120,200,255,.14)">' +
+        '<b style="font-size:14px;color:#dbe9f7">' + title + '</b>' +
+        '<button id="tc-panel-close" style="background:#1a2940;color:#dbe9f7;border:0;border-radius:8px;padding:6px 14px;cursor:pointer">关闭</button></div>' +
+        '<div id="tc-panel-body" style="height:calc(100% - 45px);overflow:auto;background:#0c1420">' + bodyHtml + '</div></div>';
+      document.body.appendChild(d);
+      document.getElementById('tc-panel-close').onclick = function () { d.remove(); };
+      d.onclick = function (e) { if (e.target === d) d.remove(); };
+      return d;
+    }
+    function openUrl(title, url) {
+      overlay(title, '<iframe src="' + url + '" style="width:100%;height:100%;border:0;background:#fff"></iframe>');
+    }
+    function openWorkbench() {
+      var cards = FEATURES.map(function (f) {
+        return '<button data-url="' + f.url + '" style="display:block;width:100%;text-align:left;margin:8px 0;padding:12px 14px;border-radius:10px;border:1px solid rgba(120,200,255,.18);background:rgba(120,200,255,.06);color:#dbe9f7;cursor:pointer;font-size:14px">' + f.name + ' <span style="color:#5c6b85;font-size:12px">打开</span></button>';
+      }).join('');
+      var d = overlay('AI 工作台 · 八个工具', '<div style="padding:14px">' + cards + '</div>');
+      d.querySelectorAll('button[data-url]').forEach(function (b) {
+        b.onclick = function () { openUrl(b.textContent.trim().replace(/ 打开$/, ''), b.getAttribute('data-url')); };
+      });
+    }
+    function openMobile() {
+      overlay('手机访问', '<iframe src="http://127.0.0.1:8766/m" style="width:100%;height:100%;border:0;background:#fff"></iframe>');
+    }
+    function tick() {
+      var side = document.querySelector('.pI_x6G_sidebarCol');
+      if (!side) return;
+      if (!document.getElementById('tc-side-panel')) {
+        var box = document.createElement('div');
+        box.id = 'tc-side-panel';
+        box.style.cssText = 'position:fixed;left:10px;bottom:96px;width:250px;z-index:2147482000;padding:10px;border:1px solid rgba(120,200,255,.18);border-radius:10px;background:rgba(10,17,28,.96);display:flex;flex-direction:column;gap:6px';
+        function item(label, fn) {
+          var el = document.createElement('button');
+          el.textContent = label;
+          el.style.cssText = 'display:block;width:100%;text-align:left;padding:8px 10px;border-radius:8px;border:1px solid rgba(120,200,255,.16);background:rgba(120,200,255,.05);color:#dbe9f7;font-size:12.5px;cursor:pointer';
+          el.onclick = fn;
+          return el;
+        }
+        box.appendChild(item('▦  AI 工作台', openWorkbench));
+        box.appendChild(item('📱  手机访问', openMobile));
+        document.body.appendChild(box);
+      }
+      var chip = document.getElementById('tc-lic-chip');
+      if (chip && /未启动|加载/.test(chip.textContent || '')) {
+        fetch('http://127.0.0.1:8800/license/status').then(function (r) { return r.json(); }).then(function (j) {
+          if (j && j.state === 'active') chip.textContent = '已激活 · 到期 ' + j.exp;
+          else if (j && j.state) chip.textContent = j.state === 'unactivated' ? '未激活' : j.state;
+        }).catch(function () {});
+      }
+      if (chip) {
+        chip.style.position = 'static';
+        chip.style.margin = '8px 0 0';
+        chip.style.display = 'inline-block';
+        var panel = document.getElementById('tc-side-panel');
+        if (panel && chip.parentElement !== panel) panel.appendChild(chip);
+      }
+      var terms = document.getElementById('tc-terms-link');
+      if (!terms) {
+        terms = document.createElement('a');
+        terms.id = 'tc-terms-link';
+        terms.href = 'https://dl.wedao.org.cn/site/v2/terms.html';
+        terms.target = '_blank';
+        terms.textContent = '服务条款与隐私说明';
+        terms.style.cssText = 'display:block;font-size:11.5px;color:#7c8ba6;text-decoration:none;padding:2px 4px';
+      }
+      var panel2 = document.getElementById('tc-side-panel');
+      if (panel2 && terms.parentElement !== panel2) panel2.appendChild(terms);
+    }
+    function boot() { tick(); setInterval(tick, 1500); }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
   } catch (e) {}
 })();
