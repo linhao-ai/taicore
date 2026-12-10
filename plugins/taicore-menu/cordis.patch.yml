@@ -1,0 +1,4 @@
+# taicore-menu：顶部菜单
+- insert:
+    - id: taicore-menu
+      name: 'taicore-menu'
