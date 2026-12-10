@@ -79,6 +79,17 @@ jobs:
         working-directory: upstream
         run: bash dsh-tauri/scripts/stage-payload.sh
 
+      - name: Register taicore-menu companion
+        shell: pwsh
+        run: |
+          $f = 'upstream/dsh-desktop/scripts/lib/companion-plugins.js'
+          if (Test-Path $f) {
+            $c = Get-Content $f -Raw
+            if ($c -notmatch "taicore-menu") {
+              $c = $c.Replace("{ id: 'better-sidebar', name: 'dsh-better-sidebar' },", "{ id: 'better-sidebar', name: 'dsh-better-sidebar' },`n  { id: 'taicore-menu', name: 'taicore-menu' },")
+              Set-Content -Path $f -Value $c -Encoding UTF8
+            }
+          }
       - name: Slim plugins (payload)
         shell: pwsh
         run: |
